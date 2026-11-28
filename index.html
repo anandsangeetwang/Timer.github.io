@@ -2513,8 +2513,8 @@ async function importData(file) {
   if (inc && zipBlobs) inc.blobs = zipBlobs;
   if (!inc) { toast('這個檔案不是瑜珈計時器的備份'); return; }
   const nT = Object.keys(inc.data.timers).length, nM = Object.keys(inc.blobs || inc.media).length;
-  const r = await dialog({ title: '匯入備份', body: `檔案裡有 ${inc.data.groups.length} 個群組、${nT} 個計時器${nM ? `、${nM} 個圖片或音檔` : '（不含圖片與音檔）'}。<br>「合併」會逐筆比較，保留較新的修改，也會套用刪除。<br>「覆蓋」會讓這台裝置變成跟檔案一模一樣。`,
-    buttons: [{ label: '取消', value: null }, { label: '覆蓋', value: 'replace', danger: true }, { label: '合併', value: 'merge', primary: true }] });
+  const r = await dialog({ title: '匯入備份', body: `檔案裡有 ${inc.data.groups.length} 個群組、${nT} 個計時器${nM ? `、${nM} 個圖片或音檔` : '（不含圖片與音檔）'}。<br>「合併」會逐筆比較，保留較新的修改，也會套用刪除。<br>「更新」用檔案裡的計時器模組取代這台裝置上相同的模組（不管哪邊比較新），檔案裡沒有的模組、群組和排列都不動；練習紀錄會保留。<br>「覆蓋」會讓這台裝置變成跟檔案一模一樣。`,
+    buttons: [{ label: '取消', value: null }, { label: '覆蓋', value: 'replace', danger: true }, { label: '更新', value: 'update' }, { label: '合併', value: 'merge', primary: true }] });
   if (!r.value) return;
   if (r.value === 'replace') {
     const ok = await dialog({ title: '確定要覆蓋？', body: '這台裝置現有的群組、計時器和音效，會被檔案內容取代。', buttons: [{ label: '取消', value: 0 }, { label: '覆蓋', value: 1, danger: true }] });
@@ -2534,12 +2534,22 @@ async function importData(file) {
     for (const x of S.sounds) if (!m.sounds.some(y => y.id === x.id)) m.deleted['sound:' + x.id] = now;
     m = mergeData(m, { timers: {}, groups: [], sounds: [], deleted: {} });
     S.settingsU = 0; resetRun();
+  } else if (r.value === 'update') {
+    // v3.25: the file's modules win over the same modules here; everything else (other modules, groups, order, prefs) stays
+    const now = Date.now(), tm = clone(inc.data.timers);
+    for (const t of Object.values(tm)) {
+      t.u = now; t.d = DEV;
+      const lt = S.timers[t.id]; if (lt && lt.g && S.groups.some(g => g.id === lt.g)) t.g = lt.g; // keep the group it lives in here
+    }
+    const ng = clone(inc.data.groups.filter(g => !S.groups.some(x => x.id === g.id))).map(g => Object.assign(g, { u: now, d: DEV, timerIds: g.timerIds.filter(id => tm[id] && !S.timers[id]) }));
+    const ns = clone((inc.data.sounds || []).filter(x => !S.sounds.some(y => y.id === x.id))).map(x => Object.assign(x, { u: now, d: DEV }));
+    m = mergeData(localData(), { timers: tm, groups: ng, sounds: ns, deleted: {} });
   } else m = mergeData(localData(), inc.data);
   applyData(m); S.sync.lastImport = Date.now(); S.sync.changedAt = Date.now(); save(); Sync.schedule();
   const st = diffCount(before, localData());
   const missing = [...referencedMedia(S)].length - (await Promise.all([...referencedMedia(S)].map(id => Store.getMedia(id)))).filter(Boolean).length;
   rerenderAll();
-  toast(`已${r.value === 'replace' ? '覆蓋' : '合併'}：新增 ${st.added}、更新 ${st.changed}、刪除 ${st.removed}` + (missing ? `；${missing} 個圖片或音檔不在檔案裡` : ''));
+  toast(`已${({ replace: '覆蓋', update: '更新' })[r.value] || '合併'}：新增 ${st.added}、更新 ${st.changed}、刪除 ${st.removed}` + (missing ? `；${missing} 個圖片或音檔不在檔案裡` : ''));
 }
 function checkRemind() {
   const y = S.sync; if (y.mode !== 'off' || !y.remindDays) return;
