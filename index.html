@@ -632,6 +632,20 @@ span.tag{cursor:default}
 .lg-go{border:0;background:none;font:inherit;color:var(--green);font-weight:700;cursor:pointer;padding:0;text-align:left}
 .lg-tlist .line{gap:6px}.lg-tname{flex:1;min-width:0}
 
+/* v3.24 Google 同步設定教學 */
+.gd-guide{line-height:1.7}
+.gd-guide .gd-intro ul,.gd-guide ol,.gd-guide ul{padding-left:1.4em;margin:6px 0}
+.gd-guide li{margin:4px 0}
+.gd-step{margin-top:14px;padding-top:10px;border-top:1px dashed rgba(0,0,0,.18)}
+.gd-step h3{display:flex;align-items:center;gap:8px;font-size:16px;margin:0 0 4px}
+.gd-n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:800}
+.gd-guide code{background:rgba(255,255,255,.75);border-radius:6px;padding:1px 6px;font-size:13px;overflow-wrap:anywhere}
+.gd-cp{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0}
+.gd-cp .chip{padding:2px 10px;font-size:12px}
+.gd-guide small{color:var(--ink-soft)}
+.gd-guide a{color:var(--green);font-weight:700}
+.gd-faq dt{font-weight:700;margin-top:8px}.gd-faq dd{margin:2px 0 0 1em}
+
 .note-btn b{background:var(--green);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
 .note-dlg{width:min(560px,94vw)}
 .note-dlg .tn-ta{min-height:180px}
@@ -2264,7 +2278,7 @@ function backupHTML() {
     ${inFrame ? '<p class="hint">這個預覽頁不支援自動同步，請使用安裝到主畫面或桌面的版本。</p>' : ''}
     ${y.mode !== 'off' ? `${ctl}<div class="line"><span id="syncStatus" class="sync-status">${syncStatusText()}</span><button class="save-btn" data-act="syncNow">立即同步</button></div>` : ''}</div>
   ${GD.supported() ? `<details class="card adv"><summary>進階設定：Google 用戶端 ID</summary><p>使用「Google 雲端硬碟」同步前，需要在 Google Cloud 建立一個 OAuth 用戶端 ID（網頁應用程式），把這個 App 的網址加入「已授權的 JavaScript 來源」。只需要設定一次。</p>
-    <input class="pill-text" id="gClient" value="${esc(y.gClientId)}" placeholder="例如 1234567890-xxxx.apps.googleusercontent.com" ${GOOGLE_CLIENT_ID && GOOGLE_CLIENT_ID !== '__GCID__' ? 'disabled' : ''} aria-label="Google 用戶端 ID"></details>` : ''}
+    <input class="pill-text" id="gClient" value="${esc(y.gClientId)}" placeholder="例如 1234567890-xxxx.apps.googleusercontent.com" ${GOOGLE_CLIENT_ID && GOOGLE_CLIENT_ID !== '__GCID__' ? 'disabled' : ''} aria-label="Google 用戶端 ID"></details>${gdGuideHTML()}` : ''}
   <div class="card" id="usageCard"><h2>空間使用</h2><p>計算中…</p></div>
   <div class="card"><h2>怎麼存到雲端</h2><ul class="how">${how}</ul></div>
   <div class="card"><h2>資料存放在哪裡</h2><p>資料存在這台裝置的瀏覽器（或主畫面 App）裡。手動備份與自動同步的檔案，都放在你自己的雲端空間，不會經過其他伺服器。清除瀏覽器資料或刪除 App 前，請先備份。</p></div>`;
@@ -2657,7 +2671,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.23';
+const APP_VER = '3.24';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -5764,6 +5778,113 @@ function updRevBtn() {
   const b = $('#eRev'); if (!b || !E.draft) return;
   const on = !!E.draft.reviewed; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? '✓' + RV_ON : RV_OFF;
 }
+
+
+/* ================= v3.24 Google 雲端同步設定教學（備份與同步 › 進階設定下方） ================= */
+function gdGuideHTML() {
+  const origin = /^https?:/.test(location.protocol) ? location.origin : 'https://你的帳號.github.io';
+  const here = /^https?:/.test(location.protocol) ? location.origin + location.pathname.replace(/index\.html$/, '') : '（App 的網址）';
+  const cp = (v, label) => `<span class="gd-cp"><code>${esc(v)}</code><button type="button" class="chip" data-act="gdCopy" data-v="${esc(v)}">${label || '複製'}</button></span>`;
+  const step = (n, title, body) => `<section class="gd-step"><h3><span class="gd-n">${n}</span>${title}</h3>${body}</section>`;
+  return `<details class="card adv gd-guide"><summary>設定教學：怎麼建立 Google 雲端硬碟同步（一步一步）</summary>
+  <div class="gd-intro">
+    <p>「Google 雲端硬碟」同步需要一組你自己的 <b>Google 用戶端 ID</b>。用戶端 ID 是讓 Google 知道「這個網址的瑜珈計時器可以請你登入」的識別碼。<b>免費、不需要信用卡，整個流程只需要做一次</b>，大約 15～20 分鐘。</p>
+    <ul>
+      <li>需要準備：一個 Gmail 帳號；建議用<b>電腦</b>操作 Google Cloud（手機畫面太小不好點）。</li>
+      <li>這個 App 目前的網址：${cp(here)}</li>
+      <li>等一下第 6 步要填的「JavaScript 來源」：${cp(origin)}</li>
+      <li>Google Cloud 的介面偶爾會改版，選單名稱可能和下面略有不同；中英文對照寫在括號裡，找不到時可以用英文名稱搜尋。</li>
+    </ul>
+  </div>
+  ${step(1, '建立 Google Cloud 專案', `<ol>
+    <li>用你的 Gmail 登入 <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud Console</a>。第一次進入會要求同意服務條款，國家選台灣，勾選同意即可。</li>
+    <li>點左上角 Google Cloud 標誌旁邊的<b>專案選單</b>（可能顯示「選取專案」或某個專案名稱）→ 右上角<b>「新增專案」（New Project）</b>。</li>
+    <li>專案名稱填 <code>yoga-timer</code>（只是給自己看的名字，可以自訂）；「位置」維持「無機構」→ 按<b>「建立」</b>。</li>
+    <li>等右上角通知出現「已建立」，再點一次左上角專案選單，<b>確認已切換到 yoga-timer</b>。之後每一步都要在這個專案裡做。</li>
+  </ol>`)}
+  ${step(2, '啟用 Google Drive API', `<ol>
+    <li>左上角 ☰ 選單 →<b>「API 和服務」（APIs &amp; Services）→「程式庫」（Library）</b>。</li>
+    <li>搜尋框輸入 <code>Google Drive API</code> → 點進搜尋結果中的「Google Drive API」。</li>
+    <li>按藍色的<b>「啟用」（Enable）</b>。看到 API 的管理頁面就表示完成。</li>
+  </ol>`)}
+  ${step(3, '設定 OAuth 同意畫面（Google 驗證平台）', `<ol>
+    <li>左側選單 <b>「API 和服務」→「OAuth 同意畫面」（OAuth consent screen）</b>。新版會進入 <b>Google 驗證平台（Google Auth Platform）</b>，畫面中間按<b>「開始」（Get started）</b>。</li>
+    <li><b>應用程式資訊</b>：
+      <ul><li>應用程式名稱：<code>瑜珈計時器</code>（不可以用「Google」等品牌名稱）</li>
+      <li>使用者支援電子郵件：從下拉選單選你自己的 Gmail</li></ul> → 下一步。</li>
+    <li><b>目標對象（Audience）</b>：選<b>「外部」（External）</b> → 下一步。<br><small>個人 Gmail 只能選外部；「內部」只有 Google Workspace 公司帳號才有。</small></li>
+    <li><b>聯絡資訊</b>：填你的 Gmail → 下一步。</li>
+    <li>勾選同意《Google API 服務：使用者資料政策》→<b>「繼續」→「建立」</b>。</li>
+  </ol>
+  <p class="hint">舊版介面若是一頁一頁的表單：「應用程式首頁」「隱私權政策」等欄位都可以留空，只填必填欄位，一路按「儲存並繼續」。</p>`)}
+  ${step(4, '加入權限範圍：drive.appdata', `<ol>
+    <li>Google 驗證平台左側選 <b>「資料存取」（Data Access）</b> → 按<b>「新增或移除範圍」（Add or remove scopes）</b>。</li>
+    <li>右側面板的篩選欄輸入 <code>drive.appdata</code>，勾選這一列：${cp('https://www.googleapis.com/auth/drive.appdata')}<br><small>如果列表裡找不到，回到第 2 步確認 Drive API 已啟用；也可以把上面整串網址貼到面板下方「手動新增範圍」（Manually add scopes）→「新增至表格」。</small></li>
+    <li>按面板底部<b>「更新」（Update）</b>，再按頁面底部<b>「儲存」（Save）</b>。</li>
+  </ol>
+  <p class="hint">drive.appdata 只能存取「這個 App 自己的隱藏資料夾」，<b>看不到你雲端硬碟裡的其他檔案</b>，屬於非敏感範圍。</p>`)}
+  ${step(5, '加入測試使用者', `<ol>
+    <li>左側選 <b>「目標對象」（Audience）</b>。「發布狀態」維持<b>「測試中」（Testing）</b>，不用按「發布應用程式」。</li>
+    <li>往下找到 <b>「測試使用者」（Test users）</b> → <b>「新增使用者」（Add users）</b>。</li>
+    <li>輸入要使用同步的 Gmail（你自己；家人也要用就一起加，一行一個）→ <b>「儲存」</b>。</li>
+  </ol>
+  <p class="hint">測試中最多 100 人，<b>只有名單上的帳號能登入</b>。之後想加人隨時回來這裡新增。</p>`)}
+  ${step(6, '建立用戶端 ID', `<ol>
+    <li>左側選 <b>「用戶端」（Clients）</b> →<b>「建立用戶端」（Create client）</b>。<br><small>舊版介面：「API 和服務」→「憑證」→「建立憑證」→「OAuth 用戶端 ID」。</small></li>
+    <li>應用程式類型：<b>「網頁應用程式」（Web application）</b>；名稱：<code>瑜珈計時器 網頁版</code>。</li>
+    <li><b>「已授權的 JavaScript 來源」（Authorized JavaScript origins）</b>→「新增 URI」→ 貼上：${cp(origin)}
+      <ul><li>只填到網域：<b>不要</b>加 /Timer.github.io/ 之類的路徑，<b>最後也不要有斜線 /</b></li>
+      <li>一定是 <code>https://</code> 開頭；帳號名稱要全小寫、拼字正確</li>
+      <li>要在電腦本機測試，可以再新增一筆 <code>http://localhost:8000</code></li></ul></li>
+    <li><b>「已授權的重新導向 URI」留空</b>，不用填。</li>
+    <li>按<b>「建立」</b>。畫面會顯示「用戶端 ID」，長得像 <code>123456789012-abc123….apps.googleusercontent.com</code> → 按旁邊的複製圖示。<br>之後要再找：左側「用戶端」→ 點「瑜珈計時器 網頁版」，右邊就有。</li>
+  </ol>
+  <p class="hint">⚠️ 同一頁還有「用戶端密鑰」（Client secret）：<b>不需要，也不要貼到任何地方</b>。這個 App 只用用戶端 ID。</p>`)}
+  ${step(7, '把用戶端 ID 貼進 App', `<ol>
+    <li>回到這個 App：齒輪 →「備份與同步」→ 展開上面的<b>「進階設定：Google 用戶端 ID」</b>。</li>
+    <li>把剛剛複製的用戶端 ID 貼進輸入框 → 點輸入框外面的空白處，出現「已儲存」就完成。<br><small>前後不要多空白；整串要包含最後的 .apps.googleusercontent.com。</small></li>
+    <li>「自動同步方式」選<b>「Google 雲端硬碟」</b>→ 按<b>「立即同步」</b>。</li>
+  </ol>`)}
+  ${step(8, '第一次連結 Google 帳號', `<ol>
+    <li>會跳出 Google 登入視窗 → 選第 5 步加入的帳號。<br><small>沒有跳出來：可能被瀏覽器擋下彈出視窗，允許這個網站的彈出視窗後再按一次「立即同步」。</small></li>
+    <li>出現<b>「Google 尚未驗證這個應用程式」</b>：測試中屬正常（App 是你自己建立的）。按<b>「繼續」</b>；若只看到「返回安全頁面」，按左下<b>「進階」→「前往 瑜珈計時器（不安全）」</b>。</li>
+    <li>權限畫面勾選「查看、建立及刪除這個應用程式在 Google 雲端硬碟中的專屬設定資料」→<b>「繼續」</b>。</li>
+    <li>回到 App，看到「Google 帳號已連結」「已同步」就完成了 🎉</li>
+  </ol>`)}
+  ${step(9, '其他裝置加入同步', `<p>每一台裝置都要做一次：<b>貼上同一組用戶端 ID → 選「Google 雲端硬碟」→ 立即同步 → 登入同一個 Gmail</b>（用戶端 ID 存在各裝置裡，不會自己同步過去）。</p>
+  <ul>
+    <li><b>iPhone／iPad</b>：用 Safari 打開 App 網址 → 分享 →「加入主畫面」→ <b>從主畫面的圖示打開</b>再設定。在 Safari 分頁裡和主畫面 App 是兩份不同的資料。</li>
+    <li><b>Android</b>：用 Chrome 打開 → 選單 →「安裝應用程式」（或「加到主畫面」）→ 從圖示打開再設定。</li>
+    <li><b>Windows／Mac</b>：用 Chrome 或 Edge 打開 → 網址列右側的「安裝」圖示 → 從安裝好的 App 設定。</li>
+    <li>第一次在新裝置同步時，若新裝置已經有自己建立的資料，會<b>逐筆合併</b>（保留比較新的修改），不會整個蓋掉。保險起見，可以先在新裝置「匯出完整備份」。</li>
+  </ul>`)}
+  ${step(10, '日常使用', `<ul>
+    <li>修改後、打開 App、從背景切回來、重新連上網路時，會自動同步；想馬上同步就按「立即同步」。</li>
+    <li>兩台裝置改到同一個計時器模組時，以<b>最後修改的</b>為準；練習紀錄則會兩邊合併。</li>
+    <li><b>圖片和音檔</b>也會同步，但檔案大，第一次可能要等比較久，建議在 Wi-Fi 下進行。</li>
+    <li>Google 的登入每隔一段時間會過期，看到「需要重新授權才能繼續同步」時，按「立即同步」再登入一次即可，資料不會遺失。</li>
+    <li>自動同步不能取代備份：建議偶爾「匯出完整備份」存一份到雲端資料夾。</li>
+  </ul>`)}
+  ${step(11, '常見問題', `<dl class="gd-faq">
+    <dt>錯誤 400：origin_mismatch／redirect_uri_mismatch</dt><dd>第 6 步的「JavaScript 來源」和 App 網址不一致：多了路徑或最後的斜線、少了 https、帳號名稱打錯。正確應為 ${cp(origin)} 修改後<b>等 5 分鐘～幾小時</b>才會生效。</dd>
+    <dt>錯誤 403：access_denied</dt><dd>登入的 Gmail 不在第 5 步的「測試使用者」名單，加入後再試。</dd>
+    <dt>錯誤 401：invalid_client</dt><dd>用戶端 ID 貼錯（少字、多空白，或貼成了用戶端密鑰），重新複製貼上。</dd>
+    <dt>按「立即同步」沒有反應、沒有登入視窗</dt><dd>允許這個網站的彈出式視窗；關掉擋廣告外掛試試；iPhone 請從主畫面圖示開啟。</dd>
+    <dt>Google 雲端硬碟裡找不到資料？</dt><dd>資料放在 App 專用的<b>隱藏資料夾</b>，在雲端硬碟裡看不到是正常的。要查看或刪除：電腦開 drive.google.com → 右上齒輪「設定」→「管理應用程式」→ 瑜珈計時器 →「選項」→「刪除隱藏的應用程式資料」（刪除後其他裝置的資料仍在）。</dd>
+    <dt>換了 App 網址（例如換 GitHub 帳號）</dt><dd>回第 6 步在同一個用戶端「新增 URI」加入新網址即可，用戶端 ID 不變。</dd>
+    <dt>想停用同步</dt><dd>「自動同步方式」改回「不自動同步」或按「中斷連結」；也可以到 Google 帳戶 → 安全性 →「你的 Google 帳戶連結」移除瑜珈計時器的存取權。</dd>
+  </dl>`)}
+  ${step(12, '要給家人朋友用時', `<ul>
+    <li>少數人：在第 5 步把他們的 Gmail 加入測試使用者，再把<b>同一組用戶端 ID</b> 給他們；每個人登入自己的 Gmail，資料分開存在各自的雲端硬碟，互相看不到。</li>
+    <li>超過 100 人或不想一個個加：「目標對象」→「發布應用程式」改為正式版（In production），需要準備一頁隱私權政策網址（可以放在同一個 GitHub Pages），並通過 Google 的品牌驗證。</li>
+  </ul>`)}
+  </details>`;
+}
+ACT.gdCopy = async a => {
+  const v = a.dataset.v || '';
+  try { await navigator.clipboard.writeText(v); toast('已複製：' + v); }
+  catch { const ta = document.createElement('textarea'); ta.value = v; document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast('已複製：' + v); } catch { toast('無法自動複製，請手動選取'); } ta.remove(); }
+};
 
 /* ================= boot ================= */
 (async () => {
