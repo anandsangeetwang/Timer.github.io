@@ -646,6 +646,37 @@ span.tag{cursor:default}
 .gd-guide a{color:var(--green);font-weight:700}
 .gd-faq dt{font-weight:700;margin-top:8px}.gd-faq dd{margin:2px 0 0 1em}
 
+/* v3.25 時分秒輸入・冥想計時・取消複製 */
+.hms{display:inline-flex;align-items:center;background:var(--white);border-radius:10px;padding:1px 3px;flex:none}
+.hms .hms-u{width:1.75em!important;min-width:0!important;flex:none!important;border:0!important;background:transparent!important;box-shadow:none!important;text-align:center;font-weight:700;font-size:16px;padding:5px 0!important;margin:0!important;color:var(--ink);border-radius:6px!important}
+.hms .hms-u:focus{outline:2px solid var(--green);background:#eef6e8}
+.hms i{font-style:normal;font-weight:800;color:var(--ink-soft)}
+.pr-row{flex-wrap:wrap}.pr-row .pr-l{flex:1 1 100%}
+.qt-rows{display:flex;flex-direction:column;gap:8px}
+.qt-r{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:700}
+.qt-r .hms{border:2px solid var(--panel)}.qt-r .hms .hms-u{font-size:20px;width:2.1em!important}
+.rf-row .hms{background:rgba(255,255,255,.85)}
+.paste-x{position:absolute;left:66px;top:1px;width:22px;height:22px;border:0;border-radius:50%;background:#fff;color:var(--green);font-weight:800;font-size:12px;cursor:pointer;animation:trayIn .2s ease}
+.paste-x2{margin-left:8px;padding:0 6px;border-radius:50%;background:rgba(255,255,255,.85);color:var(--green);font-size:12px}
+.mode-c[data-m="med"][aria-pressed="true"]{background:#b9a6e0}
+.modes:has(.mode-c[data-m="med"]) .mode-c{width:66px;height:66px;font-size:13px;flex:none}
+.modes:has(.mode-c[data-m="med"]){gap:6px;flex-wrap:nowrap;justify-content:center}
+.med-box{width:100%;display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.med-h{font-weight:700;font-size:14px}.med-h small{display:block;font-weight:400;font-size:11px;color:var(--ink-soft)}
+.med-row{display:grid;grid-template-columns:auto auto;grid-template-areas:"c d" "t t";align-items:center;gap:0 6px;padding:5px 6px;border-radius:10px;background:rgba(255,255,255,.45)}
+.med-row.on{background:rgba(255,255,255,.9)}
+.med-row small{grid-area:t;font-size:11px;color:var(--ink-soft);line-height:1.35}
+.med-ck{grid-area:c;display:flex;align-items:center;gap:8px;background:none;border:0;font:inherit;font-size:15px;cursor:pointer;padding:0;text-align:left}
+.med-ck .box{width:18px;height:18px;border:2px solid var(--green);border-radius:4px;display:grid;place-items:center;flex:none}
+.med-ck[aria-checked="true"] .box::after{content:"";width:10px;height:10px;background:var(--green);border-radius:2px}
+.med-def{grid-area:d;justify-self:end;border:0;background:none;font:inherit;font-size:12px;color:#8a6d1a;cursor:pointer}
+.med-def.on{font-weight:800}.med-def:disabled{opacity:.3;cursor:default}
+.med-dlg{width:min(520px,100%)}
+.med-q{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.med-pick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:2px solid #d8d0ec;background:#fff;border-radius:12px;padding:8px 12px;font:inherit;cursor:pointer}
+.med-pick small{font-size:12px;color:var(--ink-soft);line-height:1.4}
+.med-pick.on{border-color:#7b5fc0;background:#f1ecfb}
+
 .note-btn b{background:var(--green);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
 .note-dlg{width:min(560px,94vw)}
 .note-dlg .tn-ta{min-height:180px}
@@ -1207,7 +1238,7 @@ function touchPrefs() { S.settingsU = Date.now(); S.sync.changedAt = Date.now();
 function tomb(kind, id) { S.deleted[kind + ':' + id] = Date.now(); S.sync.changedAt = Date.now(); Sync.schedule(); }
 const curTimer = () => (QT && QT.timer) || (S && S.timers[S.currentTimerId]) || null; // QT = 臨時計時器 (stage.js)
 // it.noRatio = this 計時器 keeps its own time / count whatever the 時間比例 is
-const scaledSec = (it, t) => it.noRatio ? Math.max(1, it.sec) : Math.max(1, Math.round(it.sec * (t.ratio || 1)));
+const scaledSec = (it, t) => it.med && it.mode === 'down' ? Math.max(1, (R.medPick && R.medPick[it.id]) || it.sec) : it.noRatio ? Math.max(1, it.sec) : Math.max(1, Math.round(it.sec * (t.ratio || 1)));
 const scaledCount = (it, t) => it.noRatio ? Math.max(1, it.count || 0) : Math.max(1, Math.round((it.count || 0) * (t.ratio || 1)));
 const fmtRatio = r => r.toFixed(2).padStart(5, '0') + '倍';
 const sndById = id => S.sounds.find(s => s.id === id);
@@ -1371,7 +1402,7 @@ function phaseMs(it, t, ph) {
   return it.mode === 'down' ? scaledSec(it, t) * 1000 : Infinity;
 }
 function resetRun() {
-  R.running = false; R.idx = 0; R.elapsed = 0; R.gElapsed = 0; R.finished = false; R.lastSec = -1; R.lastGSec = -1;
+  R.running = false; R.idx = 0; R.elapsed = 0; R.gElapsed = 0; R.finished = false; R.lastSec = -1; R.lastGSec = -1; R.medPick = {};
   const t = curTimer(); R.phase = firstPhase(t && t.items[0]); stopAllSound(); releaseAwake(); PEEK = null;
 }
 function enterMain(it) { R.phase = 'main'; R.elapsed = 0; R.lastSec = -1; if (R.running) { cue(slotSnd(it, 'start')); startCh('during', slotSnd(it, 'during')); } }
@@ -1414,6 +1445,7 @@ function play() {
   const t = curTimer();
   if (!t || !t.items.length) { toast('這個計時器還沒有項目'); return; }
   if (R.finished) resetRun();
+  if (medNeed(t).length) { medAsk(t).then(ok => { if (ok) play(); }); return; }
   preloadTimer(t);
   R.running = true; R.last = performance.now();
   const it = t.items[R.idx];
@@ -1637,7 +1669,7 @@ function buildShell() {
 </div>
 <div class="page edit" id="pEdit" hidden>
   <div class="edit-head"><input class="name-input" id="eName" maxlength="30" aria-label="計時器名稱"><button type="button" class="note-btn" data-act="noteDlg" title="模組說明（Alt + M）"><span>模組說明</span><b id="eNoteN"></b></button><button type="button" class="rv-btn" id="eRev" data-act="rvDraft" title="標記是否已經自己審閱過" aria-pressed="false"><span>未審閱</span></button><button class="sort-btn keys-btn" data-act="keys" title="快捷鍵（F1）" aria-label="快捷鍵清單">${I.keys}</button><button class="save-btn" data-act="save">儲存</button></div>
-  <div class="edit-list"><div class="edit-items" id="eItems"></div><button class="add-item" data-act="addItem">${I.plus}新增計時項目</button><button class="add-item copy-item" data-act="clipItem" title="複製目前選取的計時器（${MOD} + C），再到任何模組按「貼上計時器」">${IC_COPY}<span>複製這個計時器</span></button><button class="add-item paste-item" id="ePaste" data-act="pasteItems" hidden>${IC_COPY}<span>貼上計時器</span></button><p class="hint" id="eHint"></p></div>
+  <div class="edit-list"><div class="edit-items" id="eItems"></div><button class="add-item" data-act="addItem">${I.plus}新增計時項目</button><button class="add-item copy-item" data-act="clipItem" title="複製目前選取的計時器（${MOD} + C），再到任何模組按「貼上計時器」">${IC_COPY}<span>複製這個計時器</span></button><button class="add-item paste-item" id="ePaste" data-act="pasteItems" hidden>${IC_COPY}<span>貼上計時器</span><b class="paste-x2" data-act="clipCancel" role="button" title="取消複製" aria-label="取消複製">✕</b></button><p class="hint" id="eHint"></p></div>
   <div class="form" id="eForm"></div>
   <div class="media"><div class="lay-wrap"><div class="lay-row" id="eLay"></div><div class="body-row" id="eBody"></div></div><div class="image-box" id="eImg" data-act="pickImg" role="button" tabindex="0" aria-label="選擇圖片"></div>
     <div class="splitter e-split" id="eSplit" role="separator" aria-orientation="horizontal" aria-label="拖曳調整圖片與說明的比例（這個計時器的預設）" tabindex="0"><span></span></div>
@@ -2101,7 +2133,8 @@ function spinHTML(f, val, digit) {
 function renderEditForm() {
   const it = selItem(); if (!it) { $('#eForm').innerHTML = ''; return; }
   let spins;
-  if (it.mode === 'down') {
+  if (isMed(it)) spins = '';
+  else if (it.mode === 'down') {
     const h = Math.floor(it.sec / 3600), m = Math.floor(it.sec % 3600 / 60), s = it.sec % 60;
     spins = spinHTML('h', pad(h)) + '<span class="colon">:</span>' + spinHTML('m', pad(m)) + '<span class="colon">:</span>' + spinHTML('s', pad(s));
   } else {
@@ -2111,8 +2144,8 @@ function renderEditForm() {
   $('#eForm').innerHTML = `<div class="edit-sub">第 ${E.sel + 1} 項，共 ${E.draft.items.length} 項</div>
   <div class="form-box">
     <input class="ititle" id="eTitle" value="${esc(it.title)}" maxlength="20" aria-label="計時標題">
-    <div class="modes"><button type="button" class="mode-c" data-act="setMode" data-m="down" aria-pressed="${it.mode === 'down'}">倒數計時</button><button type="button" class="mode-c" data-act="setMode" data-m="up" aria-pressed="${it.mode === 'up'}">計時器</button></div>
-    <div class="spins">${spins}</div>
+    <div class="modes"><button type="button" class="mode-c" data-act="setMode" data-m="down" aria-pressed="${it.mode === 'down' && !it.med}">倒數計時</button><button type="button" class="mode-c" data-act="setMode" data-m="up" aria-pressed="${it.mode === 'up'}">計時器</button><button type="button" class="mode-c" data-act="setMode" data-m="med" aria-pressed="${isMed(it)}">冥想計時</button></div>
+    ${isMed(it) ? medEditHTML(it) : `<div class="spins">${spins}</div>`}
     ${phaseEditHTML(it)}
     <div class="sound-h">音效</div>
     ${slotEditorHTML(it)}
@@ -2671,7 +2704,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.24';
+const APP_VER = '3.25';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -2795,7 +2828,7 @@ function initDeleteGestures() {
   const cancelLp = () => { if (lp) { clearTimeout(lp.t0); clearTimeout(lp.t1); lp = null; } ring.hidden = true; };
   document.addEventListener('pointerdown', e => {
     lastPT = e.pointerType;
-    if (SEL || SORT || e.target.closest('[data-drag],.pencil,.pcopy,.paste-chip,.selbar,.scrim,.sw-tray')) return;
+    if (SEL || SORT || e.target.closest('[data-drag],.pencil,.pcopy,.paste-chip,.paste-x,.selbar,.scrim,.sw-tray')) return;
     const el = e.target.closest('[data-del]'); if (!el) return;
     const info = { el, kind: el.dataset.del, key: el.dataset.key, ctx: el.dataset.ctx, x: e.clientX, y: e.clientY };
     if (e.pointerType === 'mouse') {
@@ -2870,7 +2903,11 @@ const ACT = {
   save: () => { if (commitEdit()) leaveToMain(false); },
   addItem: () => { stopPv(); exitSelect(); E.draft.items.push(newItem(E.draft.items.length + 1)); E.sel = E.draft.items.length - 1; markDirty(); if (isPortrait()) E.detail = true; renderEdit(); const l = $('#eItems'); l.scrollTop = l.scrollHeight; },
   selItem: a => { stopPv(); E.sel = +a.dataset.i; if (isPortrait()) { E.detail = true; if (useHistory) repush(); } renderEdit(); },
-  setMode: a => { const it = selItem(); if (it.mode !== a.dataset.m) { it.mode = a.dataset.m; if (it.mode === 'down' && it.sec < 1) it.sec = 60; if (it.mode === 'up' && it.count < 1) it.count = 10; markDirty(); renderEditForm(); } },
+  setMode: a => {
+    const it = selItem(), m = a.dataset.m;
+    if (m === 'med') { if (isMed(it)) return; it.mode = 'down'; const cur = Math.round(it.sec / 60); it.med = { opts: MED_DEF.slice() }; it.sec = (MED_DEF.includes(cur) ? cur : 11) * 60; markDirty(); renderEditForm(); return; }
+    if (it.mode !== m || it.med) { delete it.med; it.mode = m; if (it.mode === 'down' && it.sec < 1) it.sec = 60; if (it.mode === 'up' && it.count < 1) it.count = 10; markDirty(); renderEditForm(); }
+  },
   spin: a => applySpin(a.dataset.f, +a.dataset.d),
   noRatio: () => { const it = selItem(); if (it.noRatio) delete it.noRatio; else it.noRatio = true; markDirty(); renderEditForm(); },
   noGlobal: () => { const it = selItem(); it.noGlobal = !it.noGlobal; markDirty(); renderEditForm(); },
@@ -2934,7 +2971,7 @@ function bindEvents() {
     if (e.key === 'Escape') { if (SEL) exitSelect(); else if (SORT) exitSort(); else if (openDrawer) closeDrawers(); else if (page !== 'main') goBack(); else closeMenu(); }
   });
   document.addEventListener('pointerdown', e => { if (openDrawer && !e.target.closest('.ftab,.fpanel,.scrim,.toast')) closeDrawers(); }, true);
-  initRichView(); initRichEdit(); initLayout(); initSlots(); initPhase(); initBody(); initSndCat(); initRatioFit(); initDescHist(); initRtDel(); initDescFlow();
+  initRichView(); initRichEdit(); initLayout(); initSlots(); initPhase(); initBody(); initSndCat(); initRatioFit(); initHMS(); initDescHist(); initRtDel(); initDescFlow();
   const ri = $('#ratioInput');
   ri.addEventListener('focus', () => { const t = curTimer(); ri.value = (t ? t.ratio || 1 : 1).toFixed(2); ri.select(); });
   ri.addEventListener('change', () => setRatio(parseFloat(ri.value)));
@@ -3531,7 +3568,7 @@ function initShortcuts() {
         KeyN: () => ACT.addItem(), KeyC: () => { const it = selItem(); if (e.shiftKey) { if (it) copyItems([it.id]); } else editDupItem(); },
         Delete: () => { const it = selItem(); if (it) confirmDelete('item', [it.id]); },
         Backspace: () => { const it = selItem(); if (it) confirmDelete('item', [it.id]); },
-        KeyT: () => { const it = selItem(); if (it) ACT.setMode({ dataset: { m: it.mode === 'down' ? 'up' : 'down' } }); },
+        KeyT: () => { const it = selItem(); if (it) ACT.setMode({ dataset: { m: isMed(it) ? 'down' : it.mode === 'down' ? 'up' : 'med' } }); },
         KeyI: () => openComposer(), KeyM: () => noteDialog(),
         Digit1: () => focusEdit(1), Digit2: () => focusEdit(2), Digit3: () => focusEdit(3),
       }[code];
@@ -4011,7 +4048,7 @@ function updPasteBtn() {
   const n = CLIP && CLIP.kind === 'item' ? CLIP.list.length : 0;
   b.hidden = !n; b.querySelector('span').textContent = n > 1 ? `貼上 ${n} 個計時器` : '貼上計時器';
 }
-const pasteChip = g => CLIP && CLIP.kind === 'timer' && !SORT && !SEL ? `<button type="button" class="paste-chip" data-act="pasteHere" data-gid="${g.id}" title="把複製的模組貼到「${esc(g.name)}」">${IC_COPY}貼上</button>` : '';
+const pasteChip = g => CLIP && CLIP.kind === 'timer' && !SORT && !SEL ? `<button type="button" class="paste-chip" data-act="pasteHere" data-gid="${g.id}" title="把複製的模組貼到「${esc(g.name)}」">${IC_COPY}貼上</button><button type="button" class="paste-x" data-act="clipCancel" title="取消複製（Esc）" aria-label="取消複製">✕</button>` : '';
 // Ctrl/⌘+C, Ctrl/⌘+V outside text fields
 function clipKeys(e) {
   const mod = isMac ? e.metaKey : e.ctrlKey; if (!mod || e.altKey || e.shiftKey) return false;
@@ -4706,12 +4743,18 @@ function updPhaseTag() {
 }
 /* ---------- edit page ---------- */
 function phaseEditHTML(it) {
-  const row = (f, label, hint) => `<div class="pr-row" title="${hint}"><span class="pr-l">${label}</span><button type="button" data-act="prStep" data-f="${f}" data-d="-5" aria-label="${label}減 5 秒">−</button><input class="num" data-pr="${f}" value="${fmtMS(it[f])}" inputmode="numeric" aria-label="${label}（分:秒）"><button type="button" data-act="prStep" data-f="${f}" data-d="5" aria-label="${label}加 5 秒">＋</button></div>`;
+  const row = (f, label, hint) => `<div class="pr-row" title="${hint}"><span class="pr-l">${label}</span><button type="button" data-act="prStep" data-f="${f}" data-d="-5" aria-label="${label}減 5 秒">−</button>${hmsHTML('pr-' + f, it[f], label)}<button type="button" data-act="prStep" data-f="${f}" data-d="5" aria-label="${label}加 5 秒">＋</button></div>`;
   return `<div class="pr-box">${row('prep', '前置講解', '開始這個動作前的講解、準備時間（0:00 = 沒有）')}${row('rest', '完成後休息', '這個動作完成後的放鬆休息時間（0:00 = 沒有）')}
     <button type="button" class="chip pr-all" data-act="prAll" title="把講解與休息時間套用到這個模組的所有計時器">套用到全部計時器</button></div>`;
 }
 function initPhase() {
   $('#pEdit').addEventListener('change', e => {
+    const hb = hmsBox(e.target);
+    if (hb && /^pr-/.test(hb.dataset.hms)) {
+      const it = selItem(); if (!it) return; const f = hb.dataset.hms.slice(3), v = hmsRead(hb);
+      if (v == null) { hmsSet(hb, it[f]); return; }
+      it[f] = clamp(v, 0, 5999); markDirty(); return;
+    }
     const f = e.target.dataset.pr; if (!f) return;
     const it = selItem(); if (!it) return;
     const v = parseMS(e.target.value);
@@ -4719,14 +4762,14 @@ function initPhase() {
     it[f] = v; e.target.value = fmtMS(v); markDirty();
   });
   $('#pEdit').addEventListener('focusin', e => { if (e.target.dataset.pr) setTimeout(() => e.target.select(), 0); });
-  $('#pEdit').addEventListener('keydown', e => { if (e.target.dataset.pr && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
+  $('#pEdit').addEventListener('keydown', e => { if ((e.target.dataset.pr || hmsBox(e.target)) && e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
 }
 Object.assign(ACT, {
   phaseSkip: () => phaseSkip(),
   prStep: a => {
     const it = selItem(); if (!it) return; const f = a.dataset.f;
     it[f] = clamp((Math.round((it[f] || 0) / 5) * 5) + +a.dataset.d, 0, 3600); markDirty();
-    const inp = document.querySelector(`#eForm input[data-pr="${f}"]`); if (inp) inp.value = fmtMS(it[f]);
+    hmsSet(document.querySelector(`#eForm [data-hms="pr-${f}"]`), it[f]);
   },
   prAll: () => {
     const it = selItem(); if (!it) return; const p = it.prep || 0, r = it.rest || 0;
@@ -4820,26 +4863,26 @@ async function qtOpen() {
   const draw = () => {
     s.innerHTML = `<div class="dialog qt-dlg" role="dialog" aria-modal="true" aria-label="臨時計時器"><h3>臨時計時器</h3>
       <label class="fld">名稱<input type="text" id="qtName" maxlength="20" value="${esc(f.title)}"></label>
-      <div class="qt-grid"><label>倒數<input class="num" id="qtSec" value="${fmtMS(f.sec)}" inputmode="numeric"></label><label>前置講解<input class="num" id="qtPrep" value="${fmtMS(f.prep)}" inputmode="numeric"></label><label>完成後休息<input class="num" id="qtRest" value="${fmtMS(f.rest)}" inputmode="numeric"></label></div>
+      <div class="qt-rows"><div class="qt-r"><span>倒數</span>${hmsHTML('qtSec', f.sec, '倒數')}</div><div class="qt-r"><span>前置講解</span>${hmsHTML('qtPrep', f.prep, '前置講解')}</div><div class="qt-r"><span>完成後休息</span>${hmsHTML('qtRest', f.rest, '完成後休息')}</div></div>
       <div class="qt-snd"><span>起始</span>${sndBtn('start')}<span>過程</span>${sndBtn('during')}<span>結束</span>${sndBtn('end')}</div>
-      <p class="hint">時間可輸入秒數（90）或 分:秒（1:30）。開始後可以「儲存到計時器模組」留下來。</p>
+      <p class="hint">點一下時、分、秒直接輸入數字（打滿兩位會自動跳下一格）。開始後可以「儲存到計時器模組」留下來。</p>
       <div class="btns"><button type="button" data-q="cancel">取消</button><button type="button" class="primary" data-q="go">開始</button></div></div>`;
   };
   const read = () => {
     f.title = (s.querySelector('#qtName').value || '').trim() || '臨時計時';
-    const a = parseMS(s.querySelector('#qtSec').value), b = parseMS(s.querySelector('#qtPrep').value), c = parseMS(s.querySelector('#qtRest').value);
-    if (a == null || b == null || c == null || a < 1) { toast('時間請輸入秒數或 分:秒，倒數至少 1 秒'); return false; }
+    const a = hmsRead('qtSec'), b = hmsRead('qtPrep'), c = hmsRead('qtRest');
+    if (a == null || b == null || c == null || a < 1) { toast('倒數至少要 1 秒'); return false; }
     f.sec = a; f.prep = b; f.rest = c; return true;
   };
   draw(); document.body.append(s);
-  setTimeout(() => { const i = s.querySelector('#qtSec'); i && (i.focus(), i.select()); }, 60);
+  setTimeout(() => { const i = s.querySelector('[data-hms="qtSec"] [data-u="m"]'); i && (i.focus(), i.select()); }, 60);
   const done = () => s.remove();
   s.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); done(); } if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); s.querySelector('[data-q=go]').click(); } });
   s.addEventListener('click', async e => {
     const pk = e.target.closest('[data-qk]');
-    if (pk) { const vals = { title: s.querySelector('#qtName').value, sec: s.querySelector('#qtSec').value, prep: s.querySelector('#qtPrep').value, rest: s.querySelector('#qtRest').value };
+    if (pk) { const vals = { title: s.querySelector('#qtName').value, sec: hmsRead('qtSec'), prep: hmsRead('qtPrep'), rest: hmsRead('qtRest') };
       const v = await pickSound({ cur: f[pk.dataset.qk], title: '臨時計時器・' + SLOT_NAMES[pk.dataset.qk] + '音效' }); if (v != null) f[pk.dataset.qk] = v;
-      draw(); s.querySelector('#qtName').value = vals.title; s.querySelector('#qtSec').value = vals.sec; s.querySelector('#qtPrep').value = vals.prep; s.querySelector('#qtRest').value = vals.rest; return; }
+      draw(); s.querySelector('#qtName').value = vals.title; for (const k of ['sec', 'prep', 'rest']) if (vals[k] != null) hmsSet('qt' + k[0].toUpperCase() + k.slice(1), vals[k]); return; }
     const q = e.target.closest('[data-q]'); if (!q) return;
     if (q.dataset.q === 'cancel') { done(); return; }
     if (!read()) return;
@@ -4993,21 +5036,21 @@ function parseHMS(v) {
 }
 function ratioParts(t) {
   let fixed = 0, scal = 0;
-  for (const it of t.items) { fixed += prepSec(it) + restSec(it); if (it.mode === 'down') { if (it.noRatio) fixed += it.sec; else scal += it.sec; } }
+  for (const it of t.items) { fixed += prepSec(it) + restSec(it); if (it.mode === 'down') { if (it.noRatio || it.med) fixed += it.sec; else scal += it.sec; } }
   return { fixed, scal };
 }
 function renderRatioFit() {
   const box = $('#rFit'); if (!box) return;
   if (box.contains(document.activeElement)) return; // don't wipe what is being typed
   const t = curTimer(); if (!t) { box.innerHTML = ''; return; }
-  const cands = t.items.map((it, i) => ({ it, i })).filter(x => x.it.mode === 'down' && !x.it.noRatio);
+  const cands = t.items.map((it, i) => ({ it, i })).filter(x => x.it.mode === 'down' && !x.it.noRatio && !x.it.med);
   if (!cands.length) { box.innerHTML = '<p class="note">沒有可以依比例調整的倒數計時器</p>'; return; }
   const curI = cands.some(x => x.i === R.idx) ? R.idx : cands[0].i, cur = t.items[curI];
   const { fixed, scal } = ratioParts(t), total = fixed + Math.round(scal * (t.ratio || 1));
   box.innerHTML = `<h4 class="rf-h">指定時間，其他計時器跟著同比例調整</h4>
     <div class="rf-row"><select id="rfItem" aria-label="選擇計時器">${cands.map(x => `<option value="${x.i}" ${x.i === curI ? 'selected' : ''}>${x.i + 1}.${esc(x.it.title || '未命名')}（原 ${fmtMS(x.it.sec)}）</option>`).join('')}</select></div>
-    <div class="rf-row"><span>變成</span><input id="rfSec" class="num" value="${fmtMS(scaledSec(cur, t))}" inputmode="numeric" aria-label="這個計時器要多長（分:秒）"><button type="button" class="save-btn" data-act="rfItem">套用</button></div>
-    <div class="rf-row"><span>或整個模組總長</span><input id="rfTot" class="num" value="${fmt(total)}" inputmode="numeric" aria-label="整個模組總長（時:分:秒）"><button type="button" class="save-btn" data-act="rfTot">套用</button></div>
+    <div class="rf-row"><span>變成</span>${hmsHTML('rfSec', scaledSec(cur, t), '這個計時器的')}<button type="button" class="save-btn" data-act="rfItem">套用</button></div>
+    <div class="rf-row"><span>或整個模組總長</span>${hmsHTML('rfTot', total, '整個模組總長')}<button type="button" class="save-btn" data-act="rfTot">套用</button></div>
     <p class="note">講解、休息與勾選「不受時間比例影響」的計時器不會改變。</p>`;
 }
 function ratioApply(r, what) {
@@ -5022,21 +5065,21 @@ function ratioApply(r, what) {
 }
 Object.assign(ACT, {
   rfItem: () => {
-    const t = curTimer(); if (!t) return; const it = t.items[+$('#rfItem').value], v = parseMS($('#rfSec').value);
-    if (!it || v == null || v < 1) { toast('請輸入秒數或 分:秒，例如 1:30'); return; }
+    const t = curTimer(); if (!t) return; const it = t.items[+$('#rfItem').value], v = hmsRead('rfSec');
+    if (!it || v == null || v < 1) { toast('請輸入時間，至少 1 秒'); return; }
     ratioApply(v / it.sec, `「${it.title || '未命名'}」${fmtMS(v)}`);
   },
   rfTot: () => {
-    const t = curTimer(); if (!t) return; const v = parseHMS($('#rfTot').value); const { fixed, scal } = ratioParts(t);
-    if (v == null) { toast('請輸入 時:分:秒，例如 0:30:00'); return; }
+    const t = curTimer(); if (!t) return; const v = hmsRead('rfTot'); const { fixed, scal } = ratioParts(t);
+    if (v == null) { toast('請輸入時間'); return; }
     if (!scal) { toast('沒有可以依比例調整的倒數計時器'); return; }
     if (v <= fixed) { toast(`總長至少要超過不會變的部分（${fmt(fixed)}）`); return; }
     ratioApply((v - fixed) / scal, `總長 ${fmt(v)}`);
   },
 });
 function initRatioFit() {
-  $('#fp-ratio').addEventListener('keydown', e => { if (e.key !== 'Enter') return; if (e.target.id === 'rfSec') { e.preventDefault(); ACT.rfItem(); } if (e.target.id === 'rfTot') { e.preventDefault(); ACT.rfTot(); } });
-  $('#fp-ratio').addEventListener('change', e => { if (e.target.id === 'rfItem') { const t = curTimer(), it = t.items[+e.target.value]; if (it) $('#rfSec').value = fmtMS(scaledSec(it, t)); } });
+  $('#fp-ratio').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const hb = hmsBox(e.target); if (hb && hb.dataset.hms === 'rfSec') { e.preventDefault(); ACT.rfItem(); } if (hb && hb.dataset.hms === 'rfTot') { e.preventDefault(); ACT.rfTot(); } });
+  $('#fp-ratio').addEventListener('change', e => { if (e.target.id === 'rfItem') { const t = curTimer(), it = t.items[+e.target.value]; if (it) hmsSet('rfSec', scaledSec(it, t)); } });
 }
 
 /* ================= 說明 editor: 上一步 / 下一步 / 取消變更 (own history; per 計時器, this edit session) (v3.16) ================= */
@@ -5885,6 +5928,136 @@ ACT.gdCopy = async a => {
   try { await navigator.clipboard.writeText(v); toast('已複製：' + v); }
   catch { const ta = document.createElement('textarea'); ta.value = v; document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast('已複製：' + v); } catch { toast('無法自動複製，請手動選取'); } ta.remove(); }
 };
+
+
+/* ================= v3.25 時分秒輸入欄（手機不用打「:」） ================= */
+function hmsHTML(key, sec, label = '') {
+  sec = Math.max(0, Math.round(+sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  const f = (u, v, n) => `<input class="num hms-u" data-u="${u}" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" value="${pad(v)}" aria-label="${label}${n}">`;
+  return `<span class="hms" data-hms="${key}">${f('h', h, '時')}<i>:</i>${f('m', m, '分')}<i>:</i>${f('s', s, '秒')}</span>`;
+}
+const hmsBox = el => el && (el.classList && el.classList.contains('hms') ? el : el.closest && el.closest('.hms'));
+function hmsRead(el) {
+  const box = typeof el === 'string' ? document.querySelector(`[data-hms="${el}"]`) : hmsBox(el); if (!box) return null;
+  const g = u => { const v = (box.querySelector(`[data-u="${u}"]`).value || '').trim(); return v === '' ? 0 : (/^\d{1,2}$/.test(v) ? +v : NaN); };
+  const h = g('h'), m = g('m'), s = g('s');
+  return [h, m, s].some(isNaN) ? null : h * 3600 + m * 60 + s;
+}
+function hmsSet(el, sec) {
+  const box = typeof el === 'string' ? document.querySelector(`[data-hms="${el}"]`) : hmsBox(el); if (!box) return;
+  sec = Math.max(0, Math.round(+sec || 0));
+  const v = { h: Math.floor(sec / 3600), m: Math.floor(sec % 3600 / 60), s: sec % 60 };
+  for (const u of ['h', 'm', 's']) box.querySelector(`[data-u="${u}"]`).value = pad(v[u]);
+}
+function initHMS() {
+  document.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('hms-u')) { try { e.target.select(); } catch {} setTimeout(() => { try { if (document.activeElement === e.target) e.target.select(); } catch {} }, 0); } });
+  document.addEventListener('input', e => {
+    const t = e.target; if (!t.classList || !t.classList.contains('hms-u')) return;
+    const v = t.value.replace(/\D/g, '').slice(0, 2); if (v !== t.value) t.value = v;
+    if (v.length === 2) { const all = [...hmsBox(t).querySelectorAll('.hms-u')], i = all.indexOf(t); if (all[i + 1]) { all[i + 1].focus(); all[i + 1].select(); } }
+  });
+  document.addEventListener('keydown', e => {
+    const t = e.target; if (!t.classList || !t.classList.contains('hms-u')) return;
+    const all = [...hmsBox(t).querySelectorAll('.hms-u')], i = all.indexOf(t);
+    if (e.key === 'Backspace' && !t.value && all[i - 1]) { e.preventDefault(); all[i - 1].focus(); }
+    else if ((e.key === ':' || e.key === '：' || e.key === 'ArrowRight' && t.selectionStart === t.value.length) && all[i + 1]) { e.preventDefault(); all[i + 1].focus(); }
+    else if (e.key === 'ArrowLeft' && t.selectionStart === 0 && all[i - 1]) { e.preventDefault(); all[i - 1].focus(); }
+  });
+  // leaving a box: normalise (e.g. 90 秒 → 01:30)
+  document.addEventListener('focusout', e => {
+    const t = e.target; if (!t.classList || !t.classList.contains('hms-u')) return;
+    const box = hmsBox(t); setTimeout(() => { if (box.contains(document.activeElement)) return; const v = hmsRead(box); if (v != null) hmsSet(box, v); }, 0);
+  });
+}
+
+/* ================= v3.25 冥想計時（it.med = { opts:[分鐘...] }；仍是倒數，舊版會照 it.sec 倒數） ================= */
+const MED_OPTS = [
+  [3, '影響電磁場、血液的循環和穩定性'],
+  [11, '開始改變神經和腺體系統'],
+  [22, '平衡三種心智，它們開始一起工作'],
+  [31, '腺體、呼吸和專注力影響到身體所有的細胞和節律；精神力影響三種屬性（惰性、激性、悅性）、所有 31 種元素，以及心智投射的所有層次'],
+  [62, '改變大腦灰質，潛意識中的影子心智和外在投射得以整合'],
+  [150, '改變心靈和周圍磁場的相互關係，讓潛意識心智牢固地處於周圍宇宙心智的新模式中'],
+];
+const MED_DEF = [3, 11, 22, 31];
+const isMed = it => !!(it && it.med && it.mode === 'down');
+const medOpts = it => { const o = (it.med && Array.isArray(it.med.opts) ? it.med.opts : []).filter(m => MED_OPTS.some(x => x[0] === m)).sort((a, b) => a - b); return o.length ? o : [Math.max(1, Math.round(it.sec / 60))]; };
+const medName = m => m === 150 ? '2 小時 30 分' : (m >= 60 ? `${Math.floor(m / 60)} 小時${m % 60 ? ` ${m % 60} 分` : ''}` : `${m} 分鐘`);
+const medDesc = m => (MED_OPTS.find(x => x[0] === m) || [0, ''])[1];
+function medEditHTML(it) {
+  const on = new Set(medOpts(it)), def = Math.round(it.sec / 60);
+  return `<div class="med-box"><div class="med-h">可以選的冥想時間 <small>開始練習時會詢問要做多久</small></div>
+    ${MED_OPTS.map(([m, d]) => `<div class="med-row ${on.has(m) ? 'on' : ''}"><button type="button" class="med-ck" role="checkbox" aria-checked="${on.has(m)}" data-act="medOpt" data-m="${m}"><span class="box"></span><b>${medName(m)}</b></button>
+      <button type="button" class="med-def ${def === m && on.has(m) ? 'on' : ''}" data-act="medDef" data-m="${m}" ${on.has(m) ? '' : 'disabled'} title="設為預設">${def === m && on.has(m) ? '★ 預設' : '☆'}</button><small>${esc(d)}</small></div>`).join('')}</div>`;
+}
+Object.assign(ACT, {
+  medOpt: a => {
+    const it = selItem(); if (!isMed(it)) return; const m = +a.dataset.m, s = new Set(medOpts(it));
+    if (s.has(m)) { if (s.size === 1) { toast('至少要留一個時間'); return; } s.delete(m); } else s.add(m);
+    it.med = { opts: [...s].sort((x, y) => x - y) };
+    if (!s.has(Math.round(it.sec / 60))) it.sec = it.med.opts[0] * 60;
+    markDirty(); renderEditForm();
+  },
+  medDef: a => { const it = selItem(); if (!isMed(it)) return; it.sec = +a.dataset.m * 60; markDirty(); renderEditForm(); },
+});
+// run-time choice: asked once per run, before the run starts
+R.medPick = {};
+const medNeed = t => t && t.items.filter(it => isMed(it) && medOpts(it).length > 1 && R.medPick[it.id] == null);
+function medAsk(t) {
+  return new Promise(res => {
+    const list = medNeed(t); if (!list.length) { res(true); return; }
+    const last = S.settings.medLast || {};
+    const pick = {}; for (const it of list) { const o = medOpts(it); pick[it.id] = o.includes(last[it.id]) ? last[it.id] : (o.includes(Math.round(it.sec / 60)) ? Math.round(it.sec / 60) : o[0]); }
+    const s = document.createElement('div'); s.className = 'scrim';
+    const draw = () => {
+      s.innerHTML = `<div class="dialog med-dlg" role="dialog" aria-modal="true" aria-label="選擇冥想時間"><h3>這次要冥想多久？</h3><div class="body">
+        ${list.map(it => `<div class="med-q"><div class="tn-name">${esc(it.title || '冥想')}</div>${medOpts(it).map(m => `<button type="button" class="med-pick ${pick[it.id] === m ? 'on' : ''}" data-it="${it.id}" data-m="${m}" aria-pressed="${pick[it.id] === m}"><b>${medName(m)}</b><small>${esc(medDesc(m))}</small></button>`).join('')}</div>`).join('')}
+        </div><div class="btns"><button type="button" data-mq="0">取消</button><button type="button" class="primary" data-mq="1">開始</button></div></div>`;
+    };
+    draw(); document.body.append(s);
+    const done = ok => {
+      s.remove();
+      if (ok) { S.settings.medLast = Object.assign({}, last, pick); save(); for (const it of list) R.medPick[it.id] = pick[it.id] * 60; renderStage(); renderItems(); }
+      res(ok);
+    };
+    s.addEventListener('click', e => {
+      const p = e.target.closest('.med-pick'); if (p) { pick[p.dataset.it] = +p.dataset.m; draw(); return; }
+      const b = e.target.closest('[data-mq]'); if (b) done(b.dataset.mq === '1');
+    });
+    s.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } else if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); done(true); } });
+    setTimeout(() => { const b = s.querySelector('.primary'); b && b.focus(); }, 60);
+  });
+}
+
+/* ================= v3.25 取消複製 ================= */
+function clipCancel() { if (!CLIP) return; CLIP = null; renderGroups(); updPasteBtn(); toast('已取消複製'); }
+ACT.clipCancel = () => clipCancel();
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && CLIP && !document.querySelector('.scrim') && !SEL && !SORT && !openDrawer && !(TRAY)) { const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.target.isContentEditable; if (!typing && (page === 'main' || page === 'edit')) { e.stopPropagation(); e.preventDefault(); clipCancel(); } } }, true);
+
+/* ================= v3.25 平板切換視窗後音效恢復 ================= */
+// iPad/iPhone (and some Android tablets) put the AudioContext into 'interrupted'/'suspended' when the app goes to
+// the background, and on iOS it can come back "running" but silent. After the page was hidden, the first touch
+// rebuilds the AudioContext inside that touch (the only moment the browser allows it) and restarts running sounds.
+let audioStale = false;
+function audioRebuild() {
+  const run = R.running, t = curTimer(), it = t && t.items[R.idx];
+  try { stopAllSound(); } catch {}
+  const old = actx; actx = null; try { old && old.close && old.close(); } catch {}
+  audio();
+  if (run && t) { if (R.phase === 'main' && it) startCh('during', slotSnd(it, 'during')); startCh('global', t.globalSound); }
+}
+function audioWake(gesture) {
+  if (!actx) return;
+  if (gesture && audioStale) { audioStale = false; if (isIOS || actx.state !== 'running') { audioRebuild(); return; } }
+  if (actx.state !== 'running' && actx.state !== 'closed') actx.resume().catch(() => {});
+  if (actx.state === 'closed') { actx = null; if (gesture) audioRebuild(); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') audioStale = true; else audioWake(false); });
+addEventListener('pagehide', () => { audioStale = true; });
+addEventListener('pageshow', () => audioWake(false));
+addEventListener('focus', () => audioWake(false));
+for (const ev of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(ev, () => audioWake(true), { capture: true, passive: true });
 
 /* ================= boot ================= */
 (async () => {
