@@ -603,6 +603,35 @@ span.tag{cursor:default}
 .tn-pre,.tn-sug{margin-top:6px;display:flex;flex-wrap:wrap;align-items:center}
 .note-dot{background:var(--green);animation:none}
 .note-btn{flex:none;display:inline-flex;align-items:center;gap:6px;border:2px solid var(--green);color:var(--green);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-weight:700;cursor:pointer}
+/* v3.23 審閱記號・練習紀錄 */
+.rv-badge{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;background:#f6e1c9;color:#a35a12;vertical-align:1px}
+.rv-badge.on{background:#dcebd2;color:var(--green)}
+.rv-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px dashed rgba(0,0,0,.18)}
+.rv-tg,.rv-btn{border:2px solid #e8892b;color:#a35a12;background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.rv-tg.on,.rv-btn.on{border-color:var(--green);color:#fff;background:var(--green)}
+.rv-btn{flex:none;margin-left:6px}
+.lg-sec{margin-top:10px}
+.lg-head{display:flex;align-items:center;gap:8px}.lg-head .chip{margin-left:auto}
+.lg-cnt{margin-top:6px;display:flex;flex-wrap:wrap}
+.lg-list{list-style:none;margin:6px 0 0;padding:0;font-size:14px}
+.lg-list li{display:flex;gap:10px;align-items:center;padding:3px 0;border-bottom:1px solid rgba(0,0,0,.06)}
+.lg-list .lg-x{margin-left:auto;border:0;background:none;color:var(--ink-soft);cursor:pointer;font-size:14px;padding:2px 6px}
+.lg-dlg .lg-types{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.lg-type{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #c9d4bd;border-radius:999px;padding:6px 12px;cursor:pointer;background:#fff}
+.lg-type:has(input:checked){border-color:var(--green);background:#e8f2e0;font-weight:700}
+.lg-at{display:flex;align-items:center;gap:8px;margin:6px 0}
+.lg-at input,.lg-filter input{font:inherit;padding:4px 8px;border-radius:8px;border:1px solid #c9d4bd}
+.lg-filter{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lg-presets{margin:8px 0}
+.lg-tbl-wrap{overflow:auto;max-height:60vh}
+.lg-tbl{border-collapse:collapse;width:100%;font-size:14px;background:#fff;border-radius:10px}
+.lg-tbl th,.lg-tbl td{padding:6px 8px;border-bottom:1px solid #e3e8dc;text-align:center;white-space:nowrap}
+.lg-tbl td:first-child,.lg-tbl th:first-child{text-align:left;white-space:normal}
+.lg-tbl td small{display:block;color:var(--ink-soft);font-size:11px}
+.lg-tbl thead th{position:sticky;top:0;background:#eef3e8}
+.lg-go{border:0;background:none;font:inherit;color:var(--green);font-weight:700;cursor:pointer;padding:0;text-align:left}
+.lg-tlist .line{gap:6px}.lg-tname{flex:1;min-width:0}
+
 .note-btn b{background:var(--green);color:#fff;border-radius:999px;padding:0 7px;font-size:12px}
 .note-dlg{width:min(560px,94vw)}
 .note-dlg .tn-ta{min-height:180px}
@@ -1022,6 +1051,7 @@ const useHistory = (() => { try { return window.top === window; } catch { return
 
 /* ================= icons ================= */
 const I = {
+  logcal: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14.5l2.5 2.5L16 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="3.2 3.08"/><circle cx="12" cy="12" r="6.6" fill="currentColor"/><circle cx="12" cy="12" r="3" fill="#fff"/></svg>',
   triUp: '<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M32 0h36l32 30H0z" fill="currentColor"/></svg>',
   triDown: '<svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0h100L68 30H32z" fill="currentColor"/></svg>',
@@ -1105,7 +1135,7 @@ for (const k in BUZZ) SYNTH_PERIOD[k] = k === 'buzz4' || k === 'buzz9' ? 3 : 2;
 const SYNTH_LEN = { vibrate: .7, bowl: 3.5, ding: 1.3, wood: .45, beep: .5, tick: .3 };
 for (const k in BUZZ) SYNTH_LEN[k] = BUZZ[k].len;
 const defaultSounds = () => BUILTINS.map(([id, name]) => ({ id, name, kind: 'builtin', loop: true, plays: 1 }));
-const DEFAULT_SETTINGS = { soundMode: 'normal', fadeIn: 5, fadeOut: 5, longPress: 5, back: { side: 'left', y: 0.86 }, leftCollapsed: false, wakeRemind: true };
+const DEFAULT_SETTINGS = { soundMode: 'normal', fadeIn: 5, fadeOut: 5, longPress: 5, back: { side: 'left', y: 0.86 }, leftCollapsed: false, wakeRemind: true, logAsk: true };
 function newItem(n) {
   return { id: uid(), title: '計時標題 ' + n, mode: 'down', sec: 60, count: 10, desc: '', imageId: null,
     sounds: { start: 'ding', during: 'none', end: 'bowl' }, noGlobal: false, prep: 0, rest: 0 };
@@ -1336,7 +1366,7 @@ function enterItem() {
   R.elapsed = 0; R.lastSec = -1;
   if (prepSec(it)) R.phase = 'prep'; else enterMain(it);
 }
-function finishRun() { R.running = false; R.finished = true; stopAllSound(); releaseAwake(); flash(); const pk = !!PEEK; PEEK = null; renderControls(); if (pk) renderItems(); renderStage(); toast('練習完成'); }
+function finishRun() { R.running = false; R.finished = true; stopAllSound(); releaseAwake(); flash(); const pk = !!PEEK; PEEK = null; renderControls(); if (pk) renderItems(); renderStage(); toast('練習完成'); logAfterFinish(); }
 function nextItem() {
   const t = curTimer();
   if (R.idx < t.items.length - 1) { R.idx++; enterItem(); renderItems(); renderStage(); } else finishRun();
@@ -1592,7 +1622,7 @@ function buildShell() {
   </div>
 </div>
 <div class="page edit" id="pEdit" hidden>
-  <div class="edit-head"><input class="name-input" id="eName" maxlength="30" aria-label="計時器名稱"><button type="button" class="note-btn" data-act="noteDlg" title="模組說明（Alt + M）"><span>模組說明</span><b id="eNoteN"></b></button><button class="sort-btn keys-btn" data-act="keys" title="快捷鍵（F1）" aria-label="快捷鍵清單">${I.keys}</button><button class="save-btn" data-act="save">儲存</button></div>
+  <div class="edit-head"><input class="name-input" id="eName" maxlength="30" aria-label="計時器名稱"><button type="button" class="note-btn" data-act="noteDlg" title="模組說明（Alt + M）"><span>模組說明</span><b id="eNoteN"></b></button><button type="button" class="rv-btn" id="eRev" data-act="rvDraft" title="標記是否已經自己審閱過" aria-pressed="false"><span>未審閱</span></button><button class="sort-btn keys-btn" data-act="keys" title="快捷鍵（F1）" aria-label="快捷鍵清單">${I.keys}</button><button class="save-btn" data-act="save">儲存</button></div>
   <div class="edit-list"><div class="edit-items" id="eItems"></div><button class="add-item" data-act="addItem">${I.plus}新增計時項目</button><button class="add-item copy-item" data-act="clipItem" title="複製目前選取的計時器（${MOD} + C），再到任何模組按「貼上計時器」">${IC_COPY}<span>複製這個計時器</span></button><button class="add-item paste-item" id="ePaste" data-act="pasteItems" hidden>${IC_COPY}<span>貼上計時器</span></button><p class="hint" id="eHint"></p></div>
   <div class="form" id="eForm"></div>
   <div class="media"><div class="lay-wrap"><div class="lay-row" id="eLay"></div><div class="body-row" id="eBody"></div></div><div class="image-box" id="eImg" data-act="pickImg" role="button" tabindex="0" aria-label="選擇圖片"></div>
@@ -1653,7 +1683,7 @@ function renderGroups() {
       body = `<div class="tlist">${g.timerIds.map(id => `<div class="trow" data-del="timer" data-key="${id}" role="checkbox" aria-checked="${SEL.keys.has(id)}" tabindex="0">${ck(SEL.keys.has(id))}<span class="tx" data-fit="2">${esc(S.timers[id].name)}</span></div>`).join('')}</div>`;
     } else {
       const pill = t
-        ? `<div class="timer-pill ${tid === S.currentTimerId && !QT ? 'current' : ''} ${PEEK && PEEK.tid === tid ? 'peeking' : ''}" role="button" tabindex="0" data-act="pickTimer" data-g="${gi}" data-del="timer" data-key="${tid}" data-ctx="${g.id}"><span class="tx" data-fit="2">${esc(t.name)}</span><span class="pos num">${g.cur + 1} / ${n}</span><button class="pcopy" data-act="clipTimer" data-id="${tid}" data-g="${g.id}" title="複製這個模組（之後到群組按「貼上」）" aria-label="複製 ${esc(t.name)}">${IC_COPY}</button><button class="pencil" data-act="editTimer" data-id="${tid}" aria-label="編輯 ${esc(t.name)}">${I.pencil}</button></div>`
+        ? `<div class="timer-pill ${tid === S.currentTimerId && !QT ? 'current' : ''} ${PEEK && PEEK.tid === tid ? 'peeking' : ''}" role="button" tabindex="0" data-act="pickTimer" data-g="${gi}" data-del="timer" data-key="${tid}" data-ctx="${g.id}"><span class="tx" data-fit="2">${esc(t.name)}</span><span class="pos num">${g.cur + 1} / ${n}${revBadge(t)}</span><button class="pcopy" data-act="clipTimer" data-id="${tid}" data-g="${g.id}" title="複製這個模組（之後到群組按「貼上」）" aria-label="複製 ${esc(t.name)}">${IC_COPY}</button><button class="pencil" data-act="editTimer" data-id="${tid}" aria-label="編輯 ${esc(t.name)}">${I.pencil}</button></div>`
         : `<div class="timer-pill" role="button" tabindex="0" data-act="addTimer" data-g="${gi}">＋ 新增計時器</div>`;
       body = `<div class="carousel"><button class="side" data-act="gprev" data-g="${gi}" aria-label="上一個計時器" ${n < 2 ? 'disabled' : ''}>${I.chevL}</button>${pill}<button class="side" data-act="gnext" data-g="${gi}" aria-label="下一個計時器" ${n < 2 ? 'disabled' : ''}>${I.chevR}</button></div>`;
     }
@@ -2037,7 +2067,7 @@ function openEdit(timerId, gi) {
 const selItem = () => E.draft.items[E.sel];
 function renderEdit() {
   $('#pEdit').classList.toggle('detail', !!E.detail);
-  $('#eName').value = E.draft.name; updNoteBtn(); updPasteBtn();
+  $('#eName').value = E.draft.name; updNoteBtn(); updRevBtn(); updPasteBtn();
   $('#eHint').textContent = matchMedia('(pointer:coarse)').matches ? '往左滑可以複製或刪除計時器' : `按右鍵（或按住 ${S.settings.longPress} 秒）可以複製、刪除或多選；${MOD} + C 複製、${MOD} + V 貼上`;
   renderEditList(); renderEditForm(); renderEditMedia();
 }
@@ -2113,6 +2143,7 @@ function commitEdit() {
   if (bad >= 0) { E.sel = bad; E.detail = true; renderEdit(); toast(d.items[bad].mode === 'down' ? '時間至少要 1 秒' : '次數至少要 1 次'); return false; }
   if (E.isNew && !S.groups.length) { const ng = { id: uid(), name: '我的群組', timerIds: [], cur: 0 }; S.groups.push(ng); touch(ng); }
   if (E.isNew) { const g = S.groups[E.g] || S.groups[0]; d.g = g.id; g.timerIds.push(d.id); g.cur = g.timerIds.length - 1; touch(g); }
+  { const cur = S.timers[d.id]; if (cur && cur.log) d.log = clone(cur.log); } // logs are not edited here: keep the latest
   touch(d); S.timers[d.id] = clone(d);
   if (E.isNew) { S.currentTimerId = d.id; resetRun(); E.isNew = false; }
   if (d.id === S.currentTimerId) { if (R.idx >= d.items.length) resetRun(); }
@@ -2168,10 +2199,11 @@ function renderSettings() {
     const on = sm && SEL.keys.has(s.id);
     return `<div class="snd-row ${SV.view === 'sound' && s.id === SV.sel && !sm ? 'sel' : ''}" data-del="sound" data-key="${s.id}" ${sm ? `role="checkbox" aria-checked="${on}" tabindex="0"` : ''}>${sm ? (s.kind === 'builtin' ? '<span class="ck dis" aria-hidden="true"></span>' : ck(on)) : `<span class="note-ic">${I.note}</span>`}<button class="item-pill" ${sm ? 'tabindex="-1"' : `data-act="selSound" data-id="${s.id}"`}><span class="tx" data-fit="mq">${i + 1}.${esc(s.name)}</span></button></div>`;
   }).join('');
-  $('#setNav').innerHTML = `<button data-act="addSound">${I.plus}<span>新增音效</span></button><button class="${SV.view === 'general' ? 'on' : ''}" data-act="setView" data-v="general">${I.slider}<span>一般設定</span></button><button class="${SV.view === 'backup' ? 'on' : ''}" data-act="setView" data-v="backup">${I.box}<span>備份與同步</span></button><button data-act="keys">${I.keys}<span>快捷鍵</span></button>`;
+  $('#setNav').innerHTML = `<button data-act="addSound">${I.plus}<span>新增音效</span></button><button class="${SV.view === 'general' ? 'on' : ''}" data-act="setView" data-v="general">${I.slider}<span>一般設定</span></button><button class="${SV.view === 'log' ? 'on' : ''}" data-act="setView" data-v="log">${I.logcal}<span>練習紀錄</span></button><button class="${SV.view === 'backup' ? 'on' : ''}" data-act="setView" data-v="backup">${I.box}<span>備份與同步</span></button><button data-act="keys">${I.keys}<span>快捷鍵</span></button>`;
   const m = $('#setMain');
   if (SV.view === 'general') m.innerHTML = generalHTML();
   else if (SV.view === 'backup') { m.innerHTML = backupHTML(); storageInfo(); }
+  else if (SV.view === 'log') { m.innerHTML = logHTML(); bindLogSettings(); }
   else { m.innerHTML = soundHTML(); soundSize(sndById(SV.sel)); }
   updatePreviewUI();
 }
@@ -2283,7 +2315,7 @@ async function takeSoundFile(file, target) {
 
 /* ================= backup & sync core ================= */
 const SYNC_FILE = '瑜珈計時器-同步.json';
-const PREF_KEYS = ['soundMode', 'fadeIn', 'fadeOut', 'longPress', 'bodyTpls'];
+const PREF_KEYS = ['soundMode', 'fadeIn', 'fadeOut', 'longPress', 'bodyTpls', 'logTypes', 'logAsk'];
 const TOMB_DAYS = 90;
 const blobToDataURL = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.onerror = () => r(null); f.readAsDataURL(b); });
 function dataURLToBlob(d) {
@@ -2351,7 +2383,8 @@ function mergeData(L, Rm) {
   const alive = (kind, rec) => { if (!rec) return null; const t = del[kind + ':' + rec.id]; return t && t >= (rec.u || 0) ? null : rec; };
   const timers = {};
   for (const id of new Set([...Object.keys(L.timers), ...Object.keys(Rm.timers || {})])) {
-    const w = alive('timer', newerRec(L.timers[id], (Rm.timers || {})[id])); if (w) timers[id] = clone(w);
+    const lt = L.timers[id], rt = (Rm.timers || {})[id];
+    const w = alive('timer', newerRec(lt, rt)); if (w) { timers[id] = clone(w); if ((lt && lt.log) || (rt && rt.log)) timers[id].log = mergeLogs(lt && lt.log, rt && rt.log, del); }
   }
   const byId = arr => new Map((arr || []).map(x => [x.id, x]));
   const mergeList = (kind, la, ra) => {
@@ -2624,7 +2657,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.22';
+const APP_VER = '3.23';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -3517,10 +3550,10 @@ function splitQ(q) {
 }
 const tagHit = (t, tt) => {
   if (!tt.length) return true;
-  const tags = noteTags(t.note).map(normTxt), one = k => tags.some(x => x.startsWith(k));
+  const tags = modTags(t).map(normTxt), one = k => tags.some(x => x.startsWith(k));
   return S.settings.tagAny ? tt.some(one) : tt.every(one);
 };
-const tagsHTML = (t, tt) => { const tg = noteTags(t.note); return tg.length ? `<span class="q-tags">${tg.map(x => `<span class="tag ${tt.some(k => normTxt(x).startsWith(k)) ? 'on' : ''}">#${esc(x)}</span>`).join('')}</span>` : ''; };
+const tagsHTML = (t, tt) => { const tg = modTags(t); return tg.length ? `<span class="q-tags">${tg.map(x => `<span class="tag ${tt.some(k => normTxt(x).startsWith(k)) ? 'on' : ''}">#${esc(x)}</span>`).join('')}</span>` : ''; };
 const hit = (text, ts) => { const n = normTxt(text); return ts.every(t => n.includes(t)); };
 function mark(text, ts) {
   let html = esc(text); if (!ts.length) return html;
@@ -3585,7 +3618,7 @@ function openSearch(q0) {
   const draw = () => {
     const sc2 = S.settings.searchScope || 'all', wd = S.settings.searchDesc !== false;
     const list = runSearch(inp.value, sc2, wd); SR = { list, sel: 0 };
-    const ts = terms(inp.value), { tt } = splitQ(inp.value), tags = allTags();
+    const ts = terms(inp.value), { tt } = splitQ(inp.value), tags = allTags(true);
     $('#qTags').innerHTML = tags.length ? `<span class="tn-l">標籤</span>${tags.slice(0, 40).map(x => `<button type="button" class="tag ${tt.includes(normTxt(x.name)) ? 'on' : ''}" data-qtag="${esc(x.name)}" aria-pressed="${tt.includes(normTxt(x.name))}">#${esc(x.name)}<small>${x.n}</small></button>`).join('')}
       ${tt.length > 1 ? `<span class="q-any" role="radiogroup" aria-label="多個標籤"><button type="button" role="radio" data-qany="0" aria-checked="${!S.settings.tagAny}">全部符合</button><button type="button" role="radio" data-qany="1" aria-checked="${!!S.settings.tagAny}">任一符合</button></span>` : ''}` : '';
     $('#qCount').textContent = ts.length ? (list.length ? `找到 ${list.length} 筆` : '沒有找到，試試換個字或改搜尋範圍') : '輸入文字開始搜尋';
@@ -3667,11 +3700,11 @@ function noteHTML(note) {
   }
   return (out + esc(s.slice(last))).replace(/\n/g, '<br>');
 }
-function allTags() {
+function allTags(withReview) {
   const m = new Map();
   for (const g of S.groups) for (const id of g.timerIds) {
     const t = S.timers[id]; if (!t) continue;
-    for (const tg of noteTags(t.note)) { const k = normTxt(tg), e = m.get(k) || { name: tg, n: 0 }; e.n++; m.set(k, e); }
+    for (const tg of withReview ? modTags(t) : noteTags(t.note)) { const k = normTxt(tg), e = m.get(k) || { name: tg, n: 0 }; e.n++; m.set(k, e); }
   }
   return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'zh-Hant'));
 }
@@ -3719,7 +3752,7 @@ function renderNote() {
   if (!t) { p.innerHTML = '<h3>模組說明</h3><p class="hint">還沒有選擇計時器模組</p>'; return; }
   p.innerHTML = `<h3>模組說明</h3><div class="tn-name">${esc(t.name)}</div>
     ${t.note && t.note.trim() ? `<div class="tn-body">${noteHTML(t.note)}</div>` : '<p class="hint">還沒有說明。可以寫下這個模組的重點，並用 #標籤 方便搜尋，例如 #暖身 #核心</p>'}
-    <div class="tn-foot"><button type="button" class="chip" data-act="noteEdit">${t.note && t.note.trim() ? '編輯' : '新增說明'}</button></div>`;
+    <div class="tn-foot"><button type="button" class="chip" data-act="noteEdit">${t.note && t.note.trim() ? '編輯' : '新增說明'}</button></div>${t.id !== '__qt' && S.timers[t.id] ? revLogHTML(t) : ''}`;
 }
 function noteEditInline() {
   const t = curTimer(); if (!t) return;
@@ -3805,7 +3838,7 @@ const listNames = arr => arr.slice(0, 5).map(x => `「${esc(x)}」`).join('、')
 
 /* ---------- copy 計時器模組 to any group ---------- */
 function cloneTimerTo(src, g, name) {
-  const t = clone(src); t.id = uid(); t.g = g.id; t.name = name;
+  const t = clone(src); t.id = uid(); t.g = g.id; t.name = name; delete t.log;
   t.items = t.items.map(it => Object.assign(clone(it), { id: uid() }));
   touch(t); S.timers[t.id] = t; g.timerIds.push(t.id); touch(g);
   return t;
@@ -5552,6 +5585,184 @@ function initDescFlow() {
 function dfSave() { // remember the ratio on this 計時器
   const V = stageView(), t = V.t; if (!t || !V.it || t.id === '__qt' || !S.timers[t.id]) return;
   touch(t); save();
+}
+
+
+/* ================= v3.23 已審閱記號 + 練習紀錄 ================= */
+// timer.reviewed: true = 我已經自己審閱過（沒有這個欄位或 false＝未審閱）
+// timer.log: [{ id, at, type }]  練習紀錄；刪除時在 S.deleted 留下 'log:<id>'，同步時兩邊的紀錄會合併
+// S.settings.logTypes: [{ id, name }]  紀錄類別（隨偏好設定同步）；S.settings.logAsk：整組練完時詢問
+const LOG_TYPES_DEF = [{ id: 'morning', name: '早課' }, { id: 'regular', name: '常規課' }, { id: 'tMorning', name: '教早課' }, { id: 'tRegular', name: '教常規課' }];
+const RV_ON = '已審閱', RV_OFF = '未審閱';
+const isRev = t => !!(t && t.reviewed);
+const logTypes = () => (Array.isArray(S.settings.logTypes) && S.settings.logTypes.length ? S.settings.logTypes : LOG_TYPES_DEF);
+const logTypeName = id => { const x = logTypes().find(y => y.id === id); return x ? x.name : '（已刪除的類別）'; };
+const tLogs = t => (t && Array.isArray(t.log) ? t.log : []);
+// module tags for search = #標籤 in the note + the review state as a built-in tag
+const modTags = t => [...noteTags(t.note), isRev(t) ? RV_ON : RV_OFF];
+function revBadge(t) { return isRev(t) ? `<span class="rv-badge on" title="${RV_ON}">✓${RV_ON}</span>` : `<span class="rv-badge" title="${RV_OFF}">${RV_OFF}</span>`; }
+function mergeLogs(a, b, del) {
+  const m = new Map();
+  for (const x of [...(a || []), ...(b || [])]) if (x && x.id && !del['log:' + x.id]) m.set(x.id, x);
+  return [...m.values()].sort((x, y) => x.at - y.at);
+}
+const p2 = n => String(n).padStart(2, '0');
+const dayKey = ms => { const d = new Date(ms); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+const fmtLogAt = ms => { const d = new Date(ms); return `${d.getFullYear()}/${p2(d.getMonth() + 1)}/${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+const localDT = ms => { const d = new Date(ms); return `${dayKey(ms)}T${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+
+/* ---------- review toggle ---------- */
+function setReviewed(t, v) {
+  if (!t || !S.timers[t.id]) return;
+  t.reviewed = !!v; touch(t); save();
+  toast(v ? `「${t.name}」已標記為${RV_ON}` : `「${t.name}」改回${RV_OFF}`);
+  renderGroups(); renderNote(); placePanel();
+}
+
+/* ---------- log dialog (after a full run, or added by hand) ---------- */
+function logDialog(t, { auto = false } = {}) {
+  if (!t || !S.timers[t.id] || document.querySelector('.scrim')) return;
+  const types = logTypes(), last = types.some(x => x.id === S.settings.logLast) ? S.settings.logLast : types[0].id;
+  const s = document.createElement('div'); s.className = 'scrim';
+  s.innerHTML = `<div class="dialog lg-dlg" role="dialog" aria-modal="true" aria-label="記錄練習"><h3>${auto ? '練習完成，要記錄嗎？' : '記錄一次練習'}</h3>
+    <div class="body"><div class="tn-name">${esc(t.name)}</div>
+    <div class="lg-types" role="radiogroup" aria-label="紀錄類別">${types.map(x => `<label class="lg-type"><input type="radio" name="lgType" value="${esc(x.id)}" ${x.id === last ? 'checked' : ''}><span>${esc(x.name)}</span></label>`).join('')}</div>
+    <label class="lg-at">時間 <input type="datetime-local" id="lgAt" value="${localDT(Date.now())}"></label>
+    ${auto ? '<label class="q-desc"><input type="checkbox" id="lgNoAsk"> 以後練完不要自動詢問（可在 設定 › 練習紀錄 打開）</label>' : ''}</div>
+    <div class="btns"><button type="button" data-lg="0">${auto ? '不記錄' : '取消'}</button><button type="button" class="primary" data-lg="1">記錄</button></div></div>`;
+  document.body.append(s);
+  const done = ok => {
+    const na = s.querySelector('#lgNoAsk');
+    if (na && na.checked) { S.settings.logAsk = false; touchPrefs(); }
+    if (ok) {
+      const c = s.querySelector('input[name=lgType]:checked'), v = s.querySelector('#lgAt').value;
+      const at = v ? new Date(v).getTime() : Date.now();
+      if (!c || !isFinite(at)) { toast('請選擇類別和時間'); return; }
+      const tt = S.timers[t.id]; if (!tt) { s.remove(); return; }
+      tt.log = [...tLogs(tt), { id: uid(), at, type: c.value }].sort((a, b) => a.at - b.at);
+      if (S.settings.logLast !== c.value) { S.settings.logLast = c.value; }
+      touch(tt); toast(`已記錄：${logTypeName(c.value)}（${fmtLogAt(at)}）`);
+    }
+    save(); s.remove(); renderNote(); placePanel(); if (page === 'settings' && SV.view === 'log') renderSettings();
+  };
+  s.addEventListener('click', e => { const b = e.target.closest('[data-lg]'); if (b) done(b.dataset.lg === '1'); });
+  s.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); done(false); } else if (e.key === 'Enter' && !e.isComposing && e.target.tagName !== 'BUTTON') { e.preventDefault(); done(true); } });
+  setTimeout(() => { const p = s.querySelector('.primary'); p && p.focus(); }, 60);
+}
+function logAfterFinish() {
+  if (QT || S.settings.logAsk === false) return;
+  const t = curTimer(); if (!t || !S.timers[t.id]) return;
+  setTimeout(() => logDialog(t, { auto: true }), 400);
+}
+async function logDelete(tid, lid) {
+  const t = S.timers[tid]; if (!t) return;
+  const x = tLogs(t).find(y => y.id === lid); if (!x) return;
+  const r = await dialog({ title: '刪除這筆紀錄？', body: `${esc(t.name)}<br>${esc(logTypeName(x.type))}　${fmtLogAt(x.at)}`, buttons: [{ label: '取消', value: 0 }, { label: '刪除', value: 1, danger: true }] });
+  if (!r.value) return;
+  t.log = tLogs(t).filter(y => y.id !== lid); S.deleted['log:' + lid] = Date.now(); touch(t); save();
+  toast('已刪除紀錄'); renderNote(); placePanel(); if (page === 'settings' && SV.view === 'log') renderSettings();
+}
+
+/* ---------- note drawer: review + log section ---------- */
+function revLogHTML(t) {
+  const logs = tLogs(t), cnt = new Map();
+  for (const x of logs) cnt.set(x.type, (cnt.get(x.type) || 0) + 1);
+  const recent = logs.slice(-5).reverse();
+  return `<div class="rv-row"><button type="button" class="rv-tg ${isRev(t) ? 'on' : ''}" data-act="rvToggle" aria-pressed="${isRev(t)}">${isRev(t) ? '✓ ' + RV_ON : '標記為' + RV_ON}</button><span class="hint">${isRev(t) ? '再按一次改回未審閱' : '目前：' + RV_OFF}</span></div>
+  <div class="lg-sec"><div class="lg-head"><b>練習紀錄</b><span class="muted">共 ${logs.length} 次</span><button type="button" class="chip" data-act="logAdd">＋ 記錄</button></div>
+    ${cnt.size ? `<div class="lg-cnt">${[...cnt].map(([k, n]) => `<span class="tag">${esc(logTypeName(k))}<small>${n}</small></span>`).join('')}</div>` : '<p class="hint">還沒有紀錄。整組練完會詢問是否記錄，也可以按「＋ 記錄」補記。</p>'}
+    ${recent.length ? `<ul class="lg-list">${recent.map(x => `<li><span class="num">${fmtLogAt(x.at)}</span><span>${esc(logTypeName(x.type))}</span><button type="button" class="lg-x" data-act="logDel" data-t="${t.id}" data-l="${x.id}" aria-label="刪除這筆紀錄">✕</button></li>`).join('')}</ul>` : ''}
+    ${logs.length > 5 ? '<p class="hint">完整紀錄和統計在 設定 › 練習紀錄</p>' : ''}</div>`;
+}
+
+/* ---------- settings › 練習紀錄 ---------- */
+const LG = { from: '', to: '', g: '', preset: 'month' };
+function lgRange(p) {
+  const now = new Date(), d0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const k = d => dayKey(d.getTime());
+  if (p === 'week') { const s = new Date(d0); s.setDate(s.getDate() - ((s.getDay() + 6) % 7)); return [k(s), k(d0)]; }
+  if (p === 'month') return [k(new Date(now.getFullYear(), now.getMonth(), 1)), k(d0)];
+  if (p === 'd30') { const s = new Date(d0); s.setDate(s.getDate() - 29); return [k(s), k(d0)]; }
+  if (p === 'year') return [k(new Date(now.getFullYear(), 0, 1)), k(d0)];
+  return ['', ''];
+}
+function logStats() {
+  const types = logTypes(), from = LG.from, to = LG.to, rows = [], tot = new Map(); let all = 0;
+  const extra = new Set();
+  for (const g of S.groups) {
+    if (LG.g && g.id !== LG.g) continue;
+    for (const id of g.timerIds) {
+      const t = S.timers[id]; if (!t) continue;
+      const c = new Map(); let n = 0;
+      for (const x of tLogs(t)) {
+        const dk = dayKey(x.at); if ((from && dk < from) || (to && dk > to)) continue;
+        c.set(x.type, (c.get(x.type) || 0) + 1); n++; tot.set(x.type, (tot.get(x.type) || 0) + 1);
+        if (!types.some(y => y.id === x.type)) extra.add(x.type);
+      }
+      if (n) { rows.push({ g, t, c, n }); all += n; }
+    }
+  }
+  const cols = [...types.map(x => x.id), ...extra];
+  return { rows: rows.sort((a, b) => b.n - a.n), tot, all, cols };
+}
+function logHTML() {
+  const st = S.settings, types = logTypes();
+  if (!LG.from && !LG.to && LG.preset) [LG.from, LG.to] = lgRange(LG.preset);
+  const { rows, tot, all, cols } = logStats();
+  const presets = [['week', '本週'], ['month', '本月'], ['d30', '近 30 天'], ['year', '今年'], ['all', '全部']];
+  return `<h1>練習紀錄</h1>
+  <div class="card"><h2>統計</h2>
+    <div class="lg-filter"><label>從 <input type="date" id="lgFrom" value="${LG.from}"></label><label>到 <input type="date" id="lgTo" value="${LG.to}"></label>
+      <select id="lgGroup" class="pill-text" style="width:auto" aria-label="群組"><option value="">全部群組</option>${S.groups.map(g => `<option value="${g.id}" ${g.id === LG.g ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></div>
+    <div class="lg-presets">${presets.map(([k, n]) => `<button type="button" class="tag ${LG.preset === k ? 'on' : ''}" data-act="lgPreset" data-p="${k}">${n}</button>`).join('')}</div>
+    <p><b>共 ${all} 次</b>${cols.filter(k => tot.get(k)).map(k => `　${esc(logTypeName(k))} <b class="num">${tot.get(k)}</b>`).join('')}</p>
+    ${rows.length ? `<div class="lg-tbl-wrap"><table class="lg-tbl"><thead><tr><th>計時器模組</th>${cols.map(k => `<th>${esc(logTypeName(k))}</th>`).join('')}<th>合計</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td><button type="button" class="lg-go" data-act="lgGo" data-id="${r.t.id}">${esc(r.t.name)}</button><small>${esc(r.g.name)}</small></td>${cols.map(k => `<td class="num">${r.c.get(k) || ''}</td>`).join('')}<td class="num"><b>${r.n}</b></td></tr>`).join('')}
+      </tbody><tfoot><tr><th>合計</th>${cols.map(k => `<th class="num">${tot.get(k) || ''}</th>`).join('')}<th class="num">${all}</th></tr></tfoot></table></div>` : '<p class="hint">這段期間沒有紀錄。</p>'}
+  </div>
+  <div class="card"><h2>紀錄類別</h2><p>練完記錄時可以選的類別。改名稱不會影響已經記好的紀錄；刪除類別後，舊紀錄會顯示「（已刪除的類別）」。</p>
+    <div class="lg-tlist">${types.map((x, i) => `<div class="line"><input class="pill-text lg-tname" data-i="${i}" value="${esc(x.name)}" maxlength="12" aria-label="類別名稱">
+      <button type="button" class="mini" data-act="lgTMove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="往上">▲</button><button type="button" class="mini" data-act="lgTMove" data-i="${i}" data-d="1" ${i < types.length - 1 ? '' : 'disabled'} aria-label="往下">▼</button>
+      <button type="button" class="mini" data-act="lgTDel" data-i="${i}" ${types.length > 1 ? '' : 'disabled'} aria-label="刪除類別">✕</button></div>`).join('')}</div>
+    <div class="line"><button type="button" class="chip" data-act="lgTAdd">＋ 新增類別</button></div></div>
+  <div class="card"><h2>練完時詢問</h2><p>整組計時器模組播放完成時，跳出視窗詢問是否記錄、選擇類別。</p>
+    <div class="line"><span>練完時詢問是否記錄</span><button class="toggle" role="switch" aria-checked="${st.logAsk !== false}" data-act="lgAsk" aria-label="練完時詢問是否記錄"></button></div></div>`;
+}
+function setLogTypes(arr) { S.settings.logTypes = arr; touchPrefs(); save(); renderSettings(); }
+function bindLogSettings() {
+  const m = $('#setMain'); if (!m || m.dataset.lgBound) return; m.dataset.lgBound = '1';
+  m.addEventListener('change', e => {
+    if (SV.view !== 'log') return;
+    const el = e.target;
+    if (el.id === 'lgFrom' || el.id === 'lgTo') { LG[el.id === 'lgFrom' ? 'from' : 'to'] = el.value; LG.preset = ''; if (!LG.from && !LG.to) LG.preset = 'all'; renderSettings(); }
+    else if (el.id === 'lgGroup') { LG.g = el.value; renderSettings(); }
+    else if (el.classList.contains('lg-tname')) {
+      const v = el.value.trim(), i = +el.dataset.i, arr = clone(logTypes());
+      if (!v) { toast('類別名稱不能空白'); el.value = arr[i].name; return; }
+      if (arr[i].name !== v) { arr[i].name = v; setLogTypes(arr); toast('已改名'); }
+    }
+  });
+}
+Object.assign(ACT, {
+  rvToggle: () => { const t = curTimer(); if (t && S.timers[t.id]) setReviewed(t, !isRev(t)); },
+  rvDraft: () => { if (!E.draft) return; E.draft.reviewed = !E.draft.reviewed; markDirty(); updRevBtn(); },
+  logAdd: () => { const t = curTimer(); if (t && S.timers[t.id]) logDialog(t); else toast('臨時計時不能記錄'); },
+  logDel: a => logDelete(a.dataset.t, a.dataset.l),
+  lgPreset: a => { LG.preset = a.dataset.p; [LG.from, LG.to] = lgRange(LG.preset); renderSettings(); },
+  lgGo: a => { const id = a.dataset.id, g = S.groups.find(x => x.timerIds.includes(id)); if (!g) return; leaveToMain(false); g.cur = g.timerIds.indexOf(id); selectTimer(id); },
+  lgAsk: () => { S.settings.logAsk = S.settings.logAsk === false; touchPrefs(); save(); renderSettings(); },
+  lgTAdd: () => { const arr = clone(logTypes()); arr.push({ id: 'lt-' + uid(), name: '新類別' }); setLogTypes(arr); setTimeout(() => { const ins = document.querySelectorAll('.lg-tname'); const l = ins[ins.length - 1]; if (l) { l.focus(); l.select(); } }, 30); },
+  lgTMove: a => { const arr = clone(logTypes()), i = +a.dataset.i, j = i + (+a.dataset.d); if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; setLogTypes(arr); },
+  lgTDel: async a => {
+    const arr = clone(logTypes()), i = +a.dataset.i, x = arr[i]; if (!x || arr.length < 2) return;
+    let used = 0; for (const t of Object.values(S.timers)) used += tLogs(t).filter(y => y.type === x.id).length;
+    const r = await dialog({ title: `刪除類別「${x.name}」？`, body: used ? `已經有 ${used} 筆紀錄用這個類別，紀錄會保留，但會顯示為「（已刪除的類別）」。` : '目前沒有紀錄用這個類別。', buttons: [{ label: '取消', value: 0 }, { label: '刪除', value: 1, danger: true }] });
+    if (r.value) { arr.splice(i, 1); setLogTypes(arr); }
+  },
+});
+function updRevBtn() {
+  const b = $('#eRev'); if (!b || !E.draft) return;
+  const on = !!E.draft.reviewed; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('span').textContent = on ? '✓' + RV_ON : RV_OFF;
 }
 
 /* ================= boot ================= */
