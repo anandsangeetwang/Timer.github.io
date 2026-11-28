@@ -970,7 +970,7 @@ span.tag{cursor:default}
 .sp-search input{flex:1;border:0;font-size:16px;padding:4px 0;outline:none;background:none}
 .sp-body{display:grid;grid-template-columns:180px minmax(0,1fr);gap:10px;min-height:0;height:min(54vh,460px)}
 .sp-cats{overflow:auto;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--panel-2);padding-right:6px}
-.sp-cats button{text-align:left;padding:6px 10px;border-radius:10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-cats button{flex:none;text-align:left;padding:6px 10px;border-radius:10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sp-cats button small{color:var(--ink-soft);font-size:11px}
 .sp-cats button[aria-selected="true"]{background:var(--pink);font-weight:700}
 .sp-list{overflow:auto;display:flex;flex-direction:column;gap:2px}
@@ -1068,6 +1068,24 @@ span.tag{cursor:default}
 .desc-body.flow > .dsep.drag::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:44px;margin:-22px 0 0 -3px;border-radius:3px;background:rgba(22,25,29,.18);transition:background .15s}
 .desc-body.flow > .dsep.drag:hover::after,.desc-body.flow > .dsep.on::after{background:var(--green)}
 .desc-body.flow > .dsep.on::before{border-color:var(--green)}
+
+/* v3.26 */
+.phase-tag.med{background:#ece4fb}
+.phase-tag.rep{background:#fde7d4}
+.rep-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 2px}
+.rep-row .rep-l{font-weight:700}
+.rep-row button{width:34px;height:34px;border-radius:50%;background:var(--white);font-size:18px;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.rep-row button:disabled{opacity:.35}
+.rep-row b{min-width:2ch;text-align:center;font-size:18px}
+.rep-row small,.chain-l small,.pr-in small{display:block;color:var(--ink-soft);font-size:12px;font-weight:400}
+.rep-row small{flex:1 1 100%}
+.chain-l span{display:flex;flex-direction:column}
+.pr-in{opacity:.8}
+.slot-list .snd-pick{flex:1 1 auto;width:auto;height:auto;font-size:14px;color:var(--ink);background:var(--white)}
+.dur-box{margin:4px 0 8px;padding:8px 10px;border-radius:12px;background:var(--panel-2);display:flex;flex-direction:column;gap:6px;font-size:14px}
+.dur-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dur-r select{max-width:100%;flex:1 1 140px;min-width:0}
+.dur-box .line{margin:0;padding:0;font-size:14px}
 </style></head><body>
 <div class="app" id="app"></div>
 <div class="flash" id="flash"></div>
@@ -1239,6 +1257,8 @@ function tomb(kind, id) { S.deleted[kind + ':' + id] = Date.now(); S.sync.change
 const curTimer = () => (QT && QT.timer) || (S && S.timers[S.currentTimerId]) || null; // QT = 臨時計時器 (stage.js)
 // it.noRatio = this 計時器 keeps its own time / count whatever the 時間比例 is
 const scaledSec = (it, t) => it.med && it.mode === 'down' ? Math.max(1, (R.medPick && R.medPick[it.id]) || it.sec) : it.noRatio ? Math.max(1, it.sec) : Math.max(1, Math.round(it.sec * (t.ratio || 1)));
+const repN = it => it && it.mode === 'down' && !it.med ? clamp(Math.round(+it.rep || 1), 1, 99) : 1; // v3.26 重複 N 次
+const mainSec = (it, t) => scaledSec(it, t) * repN(it);
 const scaledCount = (it, t) => it.noRatio ? Math.max(1, it.count || 0) : Math.max(1, Math.round((it.count || 0) * (t.ratio || 1)));
 const fmtRatio = r => r.toFixed(2).padStart(5, '0') + '倍';
 const sndById = id => S.sounds.find(s => s.id === id);
@@ -1350,6 +1370,7 @@ async function startCh(k, id) {
   stopCh(k);
   const s = sndById(id); const m = S.settings.soundMode;
   if (!s || m === 'mute' || m === 'vibrate') return;
+  if (k === 'during' && durSeqIds().length > 1) return startSeq();
   const ch = { snd: s, gain: null, srcs: [] }; CH[k] = ch;
   if (s.kind === 'builtin') { if (!s.loop) playTimes(s, s.plays, chVol(k)); return; }
   const c = audio(); if (!c) return;
@@ -1357,8 +1378,9 @@ async function startCh(k, id) {
   const g = c.createGain(); g.gain.value = chVol(k); g.connect(c.destination); ch.gain = g;
   const t0 = c.currentTime + .03, d = buf.duration || 1;
   // resume where the timer is: offset = time already spent in this item (during) or in the whole run (global)
-  const pos = Math.max(0, (k === 'during' ? R.elapsed : R.gElapsed) / 1000);
-  if (s.loop) { const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(g); src.start(t0, pos % d); ch.srcs.push(src); }
+  // v3.26: during = 起點／接續位置 + time spent in this item
+  const pos = Math.max(0, k === 'during' ? durBase() + R.elapsed / 1000 : R.gElapsed / 1000);
+  if (s.loop || (k === 'during' && durOpt().fill)) { const src = c.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(g); src.start(t0, pos % d); ch.srcs.push(src); }
   else {
     const n = clamp(s.plays || 1, 1, 99); let first = Math.floor(pos / d), at = t0;
     for (let i = first; i < n; i++) { const src = c.createBufferSource(); src.buffer = buf; src.connect(g); const off = i === first ? pos % d : 0; src.start(at, off); at += d - off; ch.srcs.push(src); }
@@ -1368,7 +1390,7 @@ function fadeVol(it, t) {
   if (S.settings.soundMode !== 'fade') return 1;
   const sec = R.elapsed / 1000;
   let v = Math.min(1, (sec + .05) / Math.max(1, S.settings.fadeIn));
-  if (it.mode === 'down') v = Math.min(v, (scaledSec(it, t) - sec) / Math.max(1, S.settings.fadeOut));
+  if (it.mode === 'down') v = Math.min(v, (mainSec(it, t) - sec) / Math.max(1, S.settings.fadeOut));
   return clamp(v, 0, 1);
 }
 function chVol(k) {
@@ -1399,13 +1421,13 @@ const firstPhase = it => (prepSec(it) ? 'prep' : 'main');
 function phaseMs(it, t, ph) {
   if (ph === 'prep') return prepSec(it) * 1000;
   if (ph === 'rest') return restSec(it) * 1000;
-  return it.mode === 'down' ? scaledSec(it, t) * 1000 : Infinity;
+  return it.mode === 'down' ? mainSec(it, t) * 1000 : Infinity;
 }
 function resetRun() {
-  R.running = false; R.idx = 0; R.elapsed = 0; R.gElapsed = 0; R.finished = false; R.lastSec = -1; R.lastGSec = -1; R.medPick = {};
+  R.running = false; R.idx = 0; R.elapsed = 0; R.gElapsed = 0; R.finished = false; R.lastSec = -1; R.lastGSec = -1; R.medPick = {}; R.rep = 0; R.dKey = null; DPOS = null;
   const t = curTimer(); R.phase = firstPhase(t && t.items[0]); stopAllSound(); releaseAwake(); PEEK = null;
 }
-function enterMain(it) { R.phase = 'main'; R.elapsed = 0; R.lastSec = -1; if (R.running) { cue(slotSnd(it, 'start')); startCh('during', slotSnd(it, 'during')); } }
+function enterMain(it) { R.phase = 'main'; R.elapsed = 0; R.lastSec = -1; R.rep = 0; R.dKey = null; if (R.running) { cue(slotSnd(it, 'start')); startCh('during', slotSnd(it, 'during')); } }
 function enterItem() {
   const t = curTimer(); const it = t && t.items[R.idx]; if (!it) return;
   R.elapsed = 0; R.lastSec = -1;
@@ -1418,7 +1440,7 @@ function nextItem() {
 }
 /* main part is over (time up, or 完成 pressed): end cue, then rest or the next 計時器 */
 function afterMain(it) {
-  stopCh('during'); if (R.running) cue(slotSnd(it, 'end'));
+  durSave(it); stopCh('during'); if (R.running) cue(slotSnd(it, 'end'));
   if (restSec(it)) { R.phase = 'rest'; R.elapsed = 0; R.lastSec = -1; renderStage(); } else nextItem();
 }
 function loop() {
@@ -1435,6 +1457,7 @@ function step() {
     else nextItem();
     return;
   }
+  if (R.phase === 'main' && repN(it) > 1) { const rk = Math.min(repN(it) - 1, Math.floor(R.elapsed / 1000 / scaledSec(it, t))); if (rk > (R.rep || 0)) { R.rep = rk; cue(slotSnd(it, 'start')); flash(); } }
   const sec = Math.floor(R.elapsed / 1000), gsec = Math.floor(R.gElapsed / 1000);
   const ns = sec !== R.lastSec && R.phase === 'main' ? sec : null, ng = gsec !== R.lastGSec ? gsec : null;
   R.lastSec = sec; R.lastGSec = gsec;
@@ -1457,7 +1480,7 @@ function pause() { R.running = false; stopAllSound(); releaseAwake(); renderCont
 function selectItem(i) {
   stopCh('during');
   const t = curTimer();
-  R.idx = i; R.elapsed = 0; R.lastSec = -1; R.finished = false; R.phase = firstPhase(t && t.items[i]);
+  R.idx = i; R.elapsed = 0; R.lastSec = -1; R.finished = false; R.phase = firstPhase(t && t.items[i]); R.rep = 0; R.dKey = null;
   if (R.running) { R.last = performance.now(); enterItem(); }
   renderItems(); renderStage(); renderControls();
 }
@@ -1484,7 +1507,7 @@ function liveVals() {
   if (!it) return { time: '00:00:00', count: '—', up: false };
   if (R.finished) return { time: '00:00:00', count: '—', up: false };
   if (R.phase !== 'main') return { time: fmt(Math.ceil(phaseMs(it, t, R.phase) / 1000 - R.elapsed / 1000 - 1e-6)), count: '—', up: false };
-  if (it.mode === 'down') return { time: fmt(Math.ceil(scaledSec(it, t) - R.elapsed / 1000 - 1e-6)), count: '—', up: false };
+  if (it.mode === 'down') { const per = scaledSec(it, t), e = R.elapsed / 1000; const rem = repN(it) > 1 ? per - (e - Math.min(repN(it) - 1, Math.floor(e / per)) * per) : per - e; return { time: fmt(Math.ceil(rem - 1e-6)), count: '—', up: false }; }
   return { time: fmt(R.elapsed / 1000), count: scaledCount(it, t) + '次', up: true };
 }
 
@@ -1740,7 +1763,7 @@ function renderGroups() {
 function renderItems() {
   setTimeout(() => fitAll($('#itemList')), 0);
   const t = viewTimer(), el = $('#itemList'), same = t === curTimer();
-  el.innerHTML = t && t.items.length ? t.items.map((it, i) => `<button class="item-pill ${same && i === R.idx ? 'current' : ''} ${PEEK && i === PEEK.idx ? 'peeking' : ''}" data-act="pickItem" data-i="${i}"><span class="tx" data-fit="2">${i + 1}.${esc(it.title || '未命名')}</span></button>`).join('')
+  el.innerHTML = t && t.items.length ? t.items.map((it, i) => `<button class="item-pill ${same && i === R.idx ? 'current' : ''} ${PEEK && i === PEEK.idx ? 'peeking' : ''}" data-act="pickItem" data-i="${i}"><span class="tx" data-fit="2">${i + 1}.${esc(it.title || '未命名')}${itemTag(it, i, t.items)}</span></button>`).join('')
     : '<div class="placeholder">沒有項目</div>';
   const c = el.querySelector('.peeking') || el.querySelector('.current');
   if (c) {
@@ -1780,7 +1803,7 @@ function renderDrawers() {
   if (!t) { $('#rKv').innerHTML = ''; ri.value = fmtRatio(1); } else {
     if (document.activeElement !== ri) ri.value = fmtRatio(t.ratio || 1);
     let o = 0, c = 0, up = 0, co = 0, cc = 0;
-    for (const it of t.items) { const pr = prepSec(it) + restSec(it); o += pr; c += pr; if (it.mode === 'down') { o += it.sec; c += scaledSec(it, t); } else { up++; co += it.count || 0; cc += scaledCount(it, t); } }
+    for (const it of t.items) { const pr = prepSec(it) + restSec(it); o += pr; c += pr; if (it.mode === 'down') { o += it.sec * repN(it); c += mainSec(it, t); } else { up++; co += it.count || 0; cc += scaledCount(it, t); } }
     $('#rKv').innerHTML = `<span style="grid-column:1/-1;font-weight:700">當前計時長度</span><span>原始</span><b class="num">${fmt(o)}</b><span>轉換</span><b class="num">${fmt(c)}</b>` +
       (up ? `<span>次數</span><b class="num">${co} → ${cc}</b><span class="note">另有 ${up} 個正數計時項目，不計入長度</span>` : '');
     const fx = t.items.filter(x => x.noRatio).length; if (fx) $('#rKv').insertAdjacentHTML('beforeend', `<span class="note">${fx} 個計時器設定為不受比例影響</span>`);
@@ -2121,7 +2144,7 @@ function renderEditList() {
   closeTray(true);
   setTimeout(() => fitAll($('#eItems')), 0);
   const sm = SEL && SEL.kind === 'item';
-  $('#eItems').innerHTML = E.draft.items.map((it, i) => `<div class="erow ${i === E.sel && !sm ? 'sel' : ''}" data-i="${i}" data-del="item" data-key="${it.id}" ${sm ? `role="checkbox" aria-checked="${SEL.keys.has(it.id)}" tabindex="0"` : ''}>${sm ? ck(SEL.keys.has(it.id)) : `<span class="handle" data-drag="${i}" aria-label="拖曳排序">${I.handle}</span>`}<button class="item-pill" ${sm ? 'tabindex="-1"' : `data-act="selItem" data-i="${i}"`}><span class="tx" data-fit="2">${i + 1}.${esc(it.title || '未命名')}</span></button></div>`).join('')
+  $('#eItems').innerHTML = E.draft.items.map((it, i) => `<div class="erow ${i === E.sel && !sm ? 'sel' : ''}" data-i="${i}" data-del="item" data-key="${it.id}" ${sm ? `role="checkbox" aria-checked="${SEL.keys.has(it.id)}" tabindex="0"` : ''}>${sm ? ck(SEL.keys.has(it.id)) : `<span class="handle" data-drag="${i}" aria-label="拖曳排序">${I.handle}</span>`}<button class="item-pill" ${sm ? 'tabindex="-1"' : `data-act="selItem" data-i="${i}"`}><span class="tx" data-fit="2">${i + 1}.${esc(it.title || '未命名')}${itemTag(it, i, E.draft.items)}</span></button></div>`).join('')
     || '<p class="hint">還沒有項目，按下方「新增計時項目」</p>';
 }
 function soundOptions(cur) {
@@ -2146,6 +2169,8 @@ function renderEditForm() {
     <input class="ititle" id="eTitle" value="${esc(it.title)}" maxlength="20" aria-label="計時標題">
     <div class="modes"><button type="button" class="mode-c" data-act="setMode" data-m="down" aria-pressed="${it.mode === 'down' && !it.med}">倒數計時</button><button type="button" class="mode-c" data-act="setMode" data-m="up" aria-pressed="${it.mode === 'up'}">計時器</button><button type="button" class="mode-c" data-act="setMode" data-m="med" aria-pressed="${isMed(it)}">冥想計時</button></div>
     ${isMed(it) ? medEditHTML(it) : `<div class="spins">${spins}</div>`}
+    ${repEditHTML(it)}
+    ${chainEditHTML(it)}
     ${phaseEditHTML(it)}
     <div class="sound-h">音效</div>
     ${slotEditorHTML(it)}
@@ -2164,7 +2189,7 @@ function renderEditMedia() {
   if (want) mediaURL(want).then(u => { if (box.dataset.img === want) box.innerHTML = (u ? `<img src="${u}" alt="">` : ph()) + actions; });
   else box.innerHTML = `<div class="placeholder">${I.pose}<span>點這裡排版圖片：可放多張圖、加文字、畫重點</span></div>`;
 }
-function markDirty() { E.dirty = true; pvRefresh(); }
+function markDirty() { chainSync(); E.dirty = true; pvRefresh(); }
 function applySpin(f, d, typed) {
   const it = selItem(); if (!it) return;
   if (f === 'h' || f === 'm' || f === 's') {
@@ -2714,7 +2739,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.25';
+const APP_VER = '3.26';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -2981,7 +3006,7 @@ function bindEvents() {
     if (e.key === 'Escape') { if (SEL) exitSelect(); else if (SORT) exitSort(); else if (openDrawer) closeDrawers(); else if (page !== 'main') goBack(); else closeMenu(); }
   });
   document.addEventListener('pointerdown', e => { if (openDrawer && !e.target.closest('.ftab,.fpanel,.scrim,.toast')) closeDrawers(); }, true);
-  initRichView(); initRichEdit(); initLayout(); initSlots(); initPhase(); initBody(); initSndCat(); initRatioFit(); initHMS(); initDescHist(); initRtDel(); initDescFlow();
+  initRichView(); initRichEdit(); initLayout(); initSlots(); initPhase(); initBody(); initSndCat(); initRatioFit(); initHMS(); initV326(); initDescHist(); initRtDel(); initDescFlow();
   const ri = $('#ratioInput');
   ri.addEventListener('focus', () => { const t = curTimer(); ri.value = (t ? t.ratio || 1 : 1).toFixed(2); ri.select(); });
   ri.addEventListener('change', () => setRatio(parseFloat(ri.value)));
@@ -4668,7 +4693,7 @@ function slotEditorHTML(it) {
   return Object.keys(SLOT_NAMES).map(k => {
     const l = slotList(it, k), rows = l.length ? l : ['none'];
     return `<div class="slot" data-slot="${k}"><div class="slot-h"><span class="slot-n">${SLOT_NAMES[k]}</span>${l.length > 1 ? `<small>${l.length} 個，第 1 個是預設</small>` : ''}<button type="button" class="slot-add" data-act="slotAdd" data-k="${k}" title="再加一個${SLOT_NAMES[k]}音效（正式使用時可以切換）">＋</button></div>
-      <ol class="slot-list">${rows.map((id, i) => `<li><span class="slot-i num">${l.length > 1 ? i + 1 : ''}</span>${sndPickBtn(id, `data-act="sndPickSlot" data-k="${k}" data-i="${i}"`, SLOT_NAMES[k] + '音效 ' + (i + 1))}${l.length > 1 ? `<button type="button" data-act="slotMv" data-k="${k}" data-i="${i}" data-d="-1" aria-label="往前" ${i ? '' : 'disabled'}>▲</button><button type="button" data-act="slotMv" data-k="${k}" data-i="${i}" data-d="1" aria-label="往後" ${i < l.length - 1 ? '' : 'disabled'}>▼</button><button type="button" data-act="slotDel" data-k="${k}" data-i="${i}" aria-label="移除">×</button>` : ''}</li>`).join('')}</ol></div>`;
+      <ol class="slot-list">${rows.map((id, i) => `<li><span class="slot-i num">${l.length > 1 ? i + 1 : ''}</span>${sndPickBtn(id, `data-act="sndPickSlot" data-k="${k}" data-i="${i}"`, SLOT_NAMES[k] + '音效 ' + (i + 1))}${l.length > 1 ? `<button type="button" data-act="slotMv" data-k="${k}" data-i="${i}" data-d="-1" aria-label="往前" ${i ? '' : 'disabled'}>▲</button><button type="button" data-act="slotMv" data-k="${k}" data-i="${i}" data-d="1" aria-label="往後" ${i < l.length - 1 ? '' : 'disabled'}>▼</button><button type="button" data-act="slotDel" data-k="${k}" data-i="${i}" aria-label="移除">×</button>` : ''}</li>`).join('')}</ol>${k === 'during' ? durEditHTML(it) : ''}</div>`;
   }).join('');
 }
 function initSlots() {
@@ -4743,9 +4768,11 @@ function updPhaseTag() {
   if (it && !R.finished && !PEEK) {
     if (R.phase === 'prep') { k = 'prep'; html = `<span class="pt-l">講解・準備</span><span class="pt-s">接著開始「${esc(it.title || '未命名')}」</span><button type="button" class="pt-b" data-act="phaseSkip">跳過 ▸</button>`; }
     else if (R.phase === 'rest') { k = 'rest'; html = `<span class="pt-l">放鬆休息</span><span class="pt-s">${next ? `下一個：${esc(next.title || '未命名')}` : '這是最後一個'}</span><button type="button" class="pt-b" data-act="phaseSkip">${next ? '跳過 ▸' : '結束'}</button>`; }
+    else if (isMed(it)) { k = 'med'; const cur = Math.round(scaledSec(it, t) / 60); html = `<span class="pt-l">冥想</span><span class="pt-s">這次 ${esc(medName(cur))}</span><button type="button" class="pt-b" data-act="medChange">改時間 ▾</button>`; }
+    else if (repN(it) > 1) { k = 'rep'; html = `<span class="pt-l">第 ${(R.rep || 0) + 1} / ${repN(it)} 次</span><span class="pt-s">每次 ${fmtMS(scaledSec(it, t))}，連續不休息</span>`; }
     else if (it.mode === 'up' && (R.running || R.elapsed > 0)) { k = 'up'; html = `<button type="button" class="pt-b" data-act="phaseSkip">完成這個動作 ▸${restSec(it) ? ` 休息 ${fmtMS(restSec(it))}` : ''}</button>`; }
   }
-  const key = k + '|' + R.idx + '|' + (it && it.id) + '|' + (t && t.id);
+  const key = k + '|' + R.idx + '|' + (it && it.id) + '|' + (t && t.id) + '|' + (R.rep || 0) + '|' + (it && t ? scaledSec(it, t) : '');
   const tb = $('#timebox'); tb.classList.toggle('ph-prep', k === 'prep'); tb.classList.toggle('ph-rest', k === 'rest');
   if (k === 'prep' && R.running) bodySpeak(it); else if (k !== 'prep') bodySaid = '';
   if (key === phaseKey) return; phaseKey = key;
@@ -4754,7 +4781,9 @@ function updPhaseTag() {
 /* ---------- edit page ---------- */
 function phaseEditHTML(it) {
   const row = (f, label, hint) => `<div class="pr-row" title="${hint}"><span class="pr-l">${label}</span><button type="button" data-act="prStep" data-f="${f}" data-d="-5" aria-label="${label}減 5 秒">−</button>${hmsHTML('pr-' + f, it[f], label)}<button type="button" data-act="prStep" data-f="${f}" data-d="5" aria-label="${label}加 5 秒">＋</button></div>`;
-  return `<div class="pr-box">${row('prep', '前置講解', '開始這個動作前的講解、準備時間（0:00 = 沒有）')}${row('rest', '完成後休息', '這個動作完成後的放鬆休息時間（0:00 = 沒有）')}
+  const its = E.draft.items, i = its.indexOf(it), pc = it.chain && its[i - 1] && its[i - 1].chain === it.chain, nc = it.chain && its[i + 1] && its[i + 1].chain === it.chain;
+  const inn = l => `<div class="pr-row pr-in"><span class="pr-l">${l}</span><small class="muted">連續組中間沒有${l}</small></div>`;
+  return `<div class="pr-box">${pc ? inn('前置講解') : row('prep', '前置講解', '開始這個動作前的講解、準備時間（0:00 = 沒有）')}${nc ? inn('完成後休息') : row('rest', '完成後休息', '這個動作完成後的放鬆休息時間（0:00 = 沒有）')}
     <button type="button" class="chip pr-all" data-act="prAll" title="把講解與休息時間套用到這個模組的所有計時器">套用到全部計時器</button></div>`;
 }
 function initPhase() {
@@ -5046,7 +5075,7 @@ function parseHMS(v) {
 }
 function ratioParts(t) {
   let fixed = 0, scal = 0;
-  for (const it of t.items) { fixed += prepSec(it) + restSec(it); if (it.mode === 'down') { if (it.noRatio || it.med) fixed += it.sec; else scal += it.sec; } }
+  for (const it of t.items) { fixed += prepSec(it) + restSec(it); if (it.mode === 'down') { if (it.noRatio || it.med) fixed += it.sec; else scal += it.sec * repN(it); } }
   return { fixed, scal };
 }
 function renderRatioFit() {
@@ -6068,6 +6097,136 @@ addEventListener('pagehide', () => { audioStale = true; });
 addEventListener('pageshow', () => audioWake(false));
 addEventListener('focus', () => audioWake(false));
 for (const ev of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(ev, () => audioWake(true), { capture: true, passive: true });
+
+/* ================= v3.26 重複 N 次（it.rep）、連續組（it.chain）、冥想中改時間、過程音效起點／接續／依序／補滿（it.dur） ================= */
+var DPOS = null; // where the last 計時器's 過程音效 stopped: { sig, pos }
+const itemTag = (it, i, items) => (repN(it) > 1 ? ` ×${repN(it)}` : '') + (it.chain && items[i + 1] && items[i + 1].chain === it.chain ? ' 🔗' : '');
+function chainRange(items, i) {
+  const c = items[i] && items[i].chain; if (!c) return [i, i];
+  let a = i, b = i; while (a > 0 && items[a - 1].chain === c) a--; while (b < items.length - 1 && items[b + 1].chain === c) b++;
+  return [a, b];
+}
+/* keep a 連續組 consistent: same time as the selected one, no 講解／休息 inside the group */
+function chainSync() {
+  const d = E.draft; if (!d || !d.items) return; const items = d.items;
+  items.forEach((x, i) => { if (x.chain && !(items[i - 1] && items[i - 1].chain === x.chain) && !(items[i + 1] && items[i + 1].chain === x.chain)) delete x.chain; });
+  const it = items[E.sel];
+  if (it && it.chain) {
+    const [a, b] = chainRange(items, E.sel);
+    for (let j = a; j <= b; j++) {
+      if (j === E.sel) continue; const x = items[j];
+      x.mode = it.mode; x.sec = it.sec; x.count = it.count;
+      if (it.med) x.med = clone(it.med); else delete x.med;
+      if (it.rep > 1) x.rep = it.rep; else delete x.rep;
+      if (it.noRatio) x.noRatio = true; else delete x.noRatio;
+    }
+  }
+  items.forEach((x, i) => { if (!x.chain) return; if (items[i - 1] && items[i - 1].chain === x.chain) x.prep = 0; if (items[i + 1] && items[i + 1].chain === x.chain) x.rest = 0; });
+}
+function repEditHTML(it) {
+  if (it.mode !== 'down' || isMed(it)) return '';
+  const n = repN(it);
+  return `<div class="rep-row" title="同一個動作連續做幾次：每次一樣的時間，中間沒有講解和休息；每次開始會播起始音效"><span class="rep-l">重複</span><button type="button" data-act="repStep" data-d="-1" aria-label="少一次" ${n > 1 ? '' : 'disabled'}>−</button><b class="num">${n}</b><span>次</span><button type="button" data-act="repStep" data-d="1" aria-label="多一次">＋</button>
+    <small>${n > 1 ? `每次 ${fmtMS(it.sec)}，共 ${fmtMS(it.sec * n)}，中間不講解、不休息` : '1 次 = 不重複'}</small></div>`;
+}
+function chainEditHTML(it) {
+  const items = E.draft.items, i = E.sel, next = items[i + 1], linked = !!(next && it.chain && next.chain === it.chain);
+  const [a, b] = chainRange(items, i);
+  const sub = it.chain ? `連續組：第 ${a + 1}–${b + 1} 項，時間一起改，中間不講解、不休息` : '打開後下一個計時器跟這個同時間，中間沒有講解與休息';
+  return `<div class="line chain-l"><span>和下一個計時器連續<small>${sub}</small></span><button type="button" class="toggle" role="switch" aria-checked="${linked}" data-act="chainNext" aria-label="和下一個計時器連續" ${next ? '' : 'disabled'}></button></div>`;
+}
+/* ---------- 過程音效 options ---------- */
+const durOptOf = it => (it && it.dur) || {};
+function curItem() { const t = curTimer(); return t && t.items[R.idx]; }
+const durOpt = () => durOptOf(curItem());
+function durSeqIds() {
+  const it = curItem(), o = durOptOf(it); if (!it || !o.seq) return [];
+  const l = slotList(it, 'during'); if (l.length < 2) return [];
+  const pick = RSND[it.id] && RSND[it.id].during; if (pick === -1) return [];
+  const st = clamp(pick != null && l[pick] ? pick : (o.idx | 0), 0, l.length - 1);
+  return [...l.slice(st), ...l.slice(0, st)].filter(id => { const x = sndById(id); return x && x.kind !== 'builtin'; });
+}
+function durSig() { const ids = durSeqIds(); return ids.length > 1 ? 'q:' + ids.join(',') : 'o:' + slotSnd(curItem(), 'during'); }
+function durBase() {
+  const it = curItem(); if (!it) return 0; const key = R.idx + '|' + it.id;
+  if (R.dKey !== key) { const o = durOptOf(it); R.dKey = key; R.dBase = o.cont && DPOS && DPOS.sig === durSig() ? DPOS.pos : Math.max(0, +o.at || 0); }
+  return R.dBase || 0;
+}
+function durSave(it) { if (it && it === curItem()) DPOS = { sig: durSig(), pos: durBase() + R.elapsed / 1000 }; }
+async function startSeq() {
+  const k = 'during', ids = durSeqIds(), c = audio(); if (!c) return;
+  const ch = { snd: sndById(ids[0]), gain: null, srcs: [] }; CH[k] = ch;
+  const bufs = await Promise.all(ids.map(id => getBuffer(sndById(id).mediaId)));
+  if (CH[k] !== ch) return;
+  const ok = bufs.filter(Boolean); if (!ok.length) return;
+  const g = c.createGain(); g.gain.value = chVol(k); g.connect(c.destination); ch.gain = g;
+  const ds = ok.map(b => b.duration || 1), total = ds.reduce((x, y) => x + y, 0), o = durOpt();
+  let p = durBase() + R.elapsed / 1000;
+  if (p >= total && !o.fill) return;
+  p %= total; let i = 0; while (i < ds.length - 1 && p >= ds[i]) { p -= ds[i]; i++; }
+  const t = curTimer(), it = curItem();
+  let left = it.mode === 'down' ? Math.max(0, mainSec(it, t) - R.elapsed / 1000) + 1 : 6 * 3600, at = c.currentTime + .03, n = 0;
+  while (left > 0 && n < 500) {
+    const src = c.createBufferSource(); src.buffer = ok[i]; src.connect(g); src.start(at, p); ch.srcs.push(src);
+    const dur = ds[i] - p; at += dur; left -= dur; p = 0; n++;
+    if (++i >= ok.length) { if (!o.fill) break; i = 0; }
+  }
+}
+function durEditHTML(it) {
+  const l = slotList(it, 'during'); if (!l.length) return '';
+  const o = durOptOf(it);
+  const tg = (f, label, hint) => `<div class="line dur-l" title="${hint}"><span>${label}</span><button type="button" class="toggle" role="switch" aria-checked="${!!o[f]}" data-act="durT" data-f="${f}" aria-label="${label}"></button></div>`;
+  return `<div class="dur-box">
+    <div class="dur-r"><span>從音檔的</span>${hmsHTML('durAt', Math.round(+o.at || 0), '過程音效起點')}<span>開始播</span></div>
+    ${tg('cont', '接續上一個計時器播到的位置', '上一個計時器的過程音效是同一首（或同一份清單）時，從它停下的地方接著播；不一樣就從上面的起點開始')}
+    ${l.length > 1 ? tg('seq', '依序播放清單（播完接下一首）', '清單裡的過程音效一首接一首播；沒打開時只播選到的那一首') : ''}
+    ${l.length > 1 && o.seq ? `<div class="dur-r"><span>從第</span><select id="durIdx" aria-label="從第幾首開始">${l.map((id, i) => `<option value="${i}" ${(o.idx | 0) === i ? 'selected' : ''}>${i + 1}. ${esc((sndById(id) || {}).name || '（找不到）')}</option>`).join('')}</select><span>首開始</span></div>` : ''}
+    ${tg('fill', '時間不夠時重複播放補滿', '音效比計時短的時候，播完從頭再播，直到這個計時器結束')}</div>`;
+}
+function setDur(it, patch) {
+  const o = Object.assign({}, it.dur, patch);
+  for (const k of Object.keys(o)) if (!o[k]) delete o[k];
+  if (Object.keys(o).length) it.dur = o; else delete it.dur;
+}
+function initV326() {
+  $('#pEdit').addEventListener('change', e => {
+    const it = selItem(); if (!it) return;
+    const hb = hmsBox(e.target);
+    if (hb && hb.dataset.hms === 'durAt') { const v = hmsRead(hb); if (v == null) { hmsSet(hb, (it.dur || {}).at || 0); return; } setDur(it, { at: clamp(v, 0, 359999) }); markDirty(); return; }
+    if (e.target.id === 'durIdx') { setDur(it, { idx: +e.target.value }); markDirty(); }
+  });
+}
+Object.assign(ACT, {
+  repStep: a => { const it = selItem(); if (!it) return; const n = clamp(repN(it) + +a.dataset.d, 1, 99); if (n > 1) it.rep = n; else delete it.rep; markDirty(); renderEditList(); renderEditForm(); },
+  chainNext: () => {
+    const items = E.draft.items, i = E.sel, it = items[i], next = items[i + 1]; if (!it || !next) return;
+    if (it.chain && next.chain === it.chain) { const [, b] = chainRange(items, i); const nid = uid(); for (let j = i + 1; j <= b; j++) items[j].chain = nid; }
+    else { const id = it.chain || next.chain || uid(); const [na, nb] = chainRange(items, i + 1); it.chain = id; for (let j = na; j <= nb; j++) items[j].chain = id; toast('已連續：下一個計時器改成跟這個一樣的時間'); }
+    markDirty(); renderEditList(); renderEditForm();
+  },
+  durT: a => { const it = selItem(); if (!it) return; const f = a.dataset.f; setDur(it, { [f]: !(it.dur && it.dur[f]) }); markDirty(); renderEditForm(); },
+  // 冥想進行中改時間
+  medChange: () => {
+    const t = curTimer(), it = t && t.items[R.idx]; if (!isMed(it)) return;
+    const cur = Math.round(scaledSec(it, t) / 60), done = R.phase === 'main' ? R.elapsed / 1000 : 0, allow = medOpts(it);
+    const others = MED_OPTS.map(x => x[0]).filter(m => !allow.includes(m));
+    const btn = m => `<button type="button" class="med-pick ${m === cur ? 'on' : ''}" data-m="${m}" aria-pressed="${m === cur}"><b>${medName(m)}${m * 60 <= done ? '（已超過，選了會直接結束）' : ''}</b><small>${esc(medDesc(m))}</small></button>`;
+    const s = document.createElement('div'); s.className = 'scrim';
+    s.innerHTML = `<div class="dialog med-dlg" role="dialog" aria-modal="true" aria-label="改冥想時間"><h3>改成冥想多久？</h3><div class="body">
+      <div class="med-q"><div class="tn-name">${esc(it.title || '冥想')}${done ? `<small>　已經過 ${fmtMS(Math.floor(done))}</small>` : ''}</div>${allow.map(btn).join('')}</div>
+      ${others.length ? `<div class="med-q"><div class="tn-name muted">其他時間</div>${others.map(btn).join('')}</div>` : ''}</div>
+      <div class="btns"><button type="button" data-mq="0">取消</button></div></div>`;
+    document.body.append(s);
+    const close = () => s.remove();
+    s.addEventListener('click', e => {
+      const p = e.target.closest('.med-pick');
+      if (p) { const m = +p.dataset.m; R.medPick[it.id] = m * 60; S.settings.medLast = Object.assign({}, S.settings.medLast, { [it.id]: m }); save(); close(); renderItems(); toast(`改成 ${medName(m)}`); return; }
+      if (e.target.closest('[data-mq]') || e.target === s) close();
+    });
+    s.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+    setTimeout(() => { const b = s.querySelector('.med-pick.on') || s.querySelector('.med-pick'); b && b.focus(); }, 60);
+  },
+});
 
 /* ================= boot ================= */
 (async () => {
