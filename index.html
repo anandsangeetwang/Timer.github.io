@@ -2754,7 +2754,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.27';
+const APP_VER = '3.28';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -6249,7 +6249,23 @@ Object.assign(ACT, {
    relays messages between the other devices. Any device can control; each device chooses which sounds it plays. */
 const LINK = { mode: null, peers: new Map(), role: 'all', status: '', poll: 0, hb: 0, lat: 40, userTick: -1e9, sendT: 0, applying: false, mis: 0,
   recent: [], parts: new Map(), pend: null, asked: null, retry: 0, room: null, uiT: 0 };
-try { LINK.role = localStorage.getItem('yt-link-role') || 'all'; } catch {}
+try { LINK.role = localStorage.getItem('yt-link-role') || 'all'; LINK.lan = localStorage.getItem('yt-link-lan') === '1'; } catch {}
+/* v3.28: Safari only offers the default-route address (on an iPhone sharing its hotspot = the cellular one) unless the page has
+   microphone permission. Asking for it once (and stopping at once, nothing is recorded) lets it offer the hotspot / Wi-Fi address too. */
+async function linkLan() {
+  if (!LINK.lan || LINK.lanOk || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+  try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(t => t.stop()); LINK.lanOk = true; }
+  catch { toast('沒有取得麥克風權限，改用一般方式連線'); }
+}
+function linkSum(sdp) {
+  const c = { lan: 0, mdns: 0, wan: 0 };
+  for (const l of String(sdp || '').split(/\r?\n/)) {
+    if (!l.startsWith('a=candidate')) continue;
+    if (/ typ srflx/.test(l)) c.wan++; else if (/ typ host/.test(l)) { if (/\.local /.test(l)) c.mdns++; else c.lan++; }
+  }
+  return `區網 ${c.lan}・隱藏區網 ${c.mdns}・外部 ${c.wan}`;
+}
+function linkWhy(p) { return p && p.pc ? `（這台：${linkSum(p.pc.localDescription && p.pc.localDescription.sdp)}；對方：${linkSum(p.pc.remoteDescription && p.pc.remoteDescription.sdp)}；狀態 ${p.pc.iceConnectionState}）` : ''; }
 const LINK_ROLES = [['all', '全部聲音', '提示音和音樂都播'], ['music', '只播音樂', '過程音效、全域音效；不播開始、結束等提示音'], ['cue', '只播提示音', '開始、結束等提示音；不播音樂'], ['none', '不出聲', '只顯示畫面，一起計時']];
 const linkOn = () => !!LINK.mode;
 const linkOpen = () => [...LINK.peers.values()].filter(p => p.dc && p.dc.readyState === 'open');
@@ -6312,6 +6328,7 @@ function linkUI() {
 /* ---------- host ---------- */
 async function linkHost() {
   if (!(await linkReady())) return;
+  await linkLan();
   linkStop(true);
   LINK.mode = 'host'; linkSetStatus('正在開房間…');
   try {
@@ -6344,12 +6361,13 @@ async function linkAnswer(o) {
   await pc.setLocalDescription(await pc.createAnswer()); await linkIce(pc);
   await LK.put(`link-ans-${o.from}.json`, { from: DEV, name: devName(), sdp: pc.localDescription.sdp, at: Date.now() }, 'ans-' + o.from);
   linkSetStatus(`${p.name} 正在連線…`);
-  setTimeout(() => { if (!p.open && LINK.peers.get(p.dev) === p) { linkDrop(p.dev); linkSetStatus(`${p.name} 沒有連上，請在那台再按一次「加入房間」`); } }, 30000);
+  setTimeout(() => { if (!p.open && LINK.peers.get(p.dev) === p) { const why = linkWhy(p); linkDrop(p.dev); linkSetStatus(`${p.name} 沒有連上${why}`); } }, 30000);
 }
 /* ---------- join ---------- */
 async function linkJoin(auto) {
   if (!auto && !(await linkReady())) return;
   if (auto && (await GD.ready(false).catch(() => '')) !== 'ok') { linkSetStatus('連線中斷：請按「重新連線」'); return; }
+  if (!auto) await linkLan();
   if (LINK.joining) return; LINK.joining = true;
   try {
     if (!auto) linkStop(true);
@@ -6378,7 +6396,7 @@ async function linkJoin(auto) {
       await sleep(12000);
       break;
     }
-    if (LINK.mode === 'join' && !p.open) { linkDrop(p.dev, true); linkSetStatus(`沒有連上 ${p.name}：請確認那台的房間還開著、App 在前景、兩台在同一個網路`); linkRetry(); }
+    if (LINK.mode === 'join' && !p.open) { const why = p.pc.remoteDescription ? linkWhy(p) : '（房間沒有回應）'; linkDrop(p.dev, true); linkSetStatus(`沒有連上 ${p.name}：請確認那台的房間還開著、App 在前景、兩台在同一個網路${why}`); linkRetry(); }
   } catch (e) { linkSetStatus('連線失敗：' + (e.message || '')); linkRetry(); }
   finally { LINK.joining = false; }
 }
@@ -6548,6 +6566,7 @@ function linkHTML() {
     ${LINK.status ? `<p class="lk-status">${esc(LINK.status)}</p>` : ''}${list}
     <div class="btnrow">${!linkOn() ? '<button class="save-btn" data-act="linkHost">開房間</button><button class="save-btn alt" data-act="linkJoin">加入房間</button>'
       : `${LINK.mode === 'join' && !ps.length ? '<button class="save-btn" data-act="linkJoin">重新連線</button>' : ''}<button class="save-btn alt" data-act="linkStop">中斷連線</button>`}</div>
+    <button class="mode-opt" role="checkbox" aria-checked="${!!LINK.lan}" data-act="linkLanT"><span class="box"></span><span>iPhone 熱點連不上時打開<small>iPhone 和 iPad 用手機熱點時，Safari 預設不提供熱點的區網位址，所以連不上。打開後，按「開房間」或「加入房間」時會詢問一次「麥克風」權限：取得權限後立刻關閉，不會錄音也不會傳出任何聲音，只是讓 Safari 允許用熱點的區網位址直接連線。兩台都要打開。</small></span></button>
     <p class="hint">先在一台按「開房間」，再到其他台按「加入房間」。連線時 App 要留在前景、螢幕會保持亮著；切到別的 App 會暫時斷線，回來後會自動重新連線並跟上進度。</p></div>
   <div class="card"><h2>這台播哪些聲音</h2><p>只在多裝置同步時有效，每台裝置分開設定。例如：手機接揚聲器選「只播音樂」，平板戴耳機選「只播提示音」。</p>
     <div class="sync-modes" role="radiogroup" aria-label="這台播哪些聲音">${role}</div></div>
@@ -6556,7 +6575,8 @@ function linkHTML() {
     <li>連上後兩台直接連線，使用瀏覽器強制的加密（WebRTC／DTLS），不經過轉送伺服器</li>
     <li>配對時會問 Google 的公用 STUN 伺服器「這台在網路上的位址」，只會知道位址，看不到任何內容</li>
     <li>只傳計時指令（第幾個、經過幾秒、開始或暫停）；對方沒有這個計時器模組時才會傳模組內容和它的圖片、音效</li>
-    <li>不傳 Google 登入資訊、練習紀錄或其他設定</li></ul></details>`;
+    <li>不傳 Google 登入資訊、練習紀錄或其他設定</li>
+    <li>「iPhone 熱點連不上時打開」只用來取得麥克風權限讓 Safari 開放區網位址，取得後立刻關閉麥克風，不錄音、不傳送任何聲音</li></ul></details>`;
 }
 Object.assign(ACT, {
   linkHost: () => linkHost(),
@@ -6564,6 +6584,7 @@ Object.assign(ACT, {
   linkStop: () => linkStop(false),
   linkRole: a => { LINK.role = a.dataset.r; try { localStorage.setItem('yt-link-role', LINK.role); } catch {} linkUI();
     if (R.running) { const t = curTimer(), it = t && t.items[R.idx]; stopCh('during'); stopCh('global'); if (it && R.phase === 'main') startCh('during', slotSnd(it, 'during')); if (t) startCh('global', t.globalSound); } },
+  linkLanT: () => { LINK.lan = !LINK.lan; LINK.lanOk = false; try { localStorage.setItem('yt-link-lan', LINK.lan ? '1' : '0'); } catch {} linkUI(); },
   linkGo: () => { SV.view = 'link'; SV.detail = isPortrait(); renderSettings(); showPage('settings'); },
 });
 function initLink() {
