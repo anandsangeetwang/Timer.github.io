@@ -1086,6 +1086,17 @@ span.tag{cursor:default}
 .dur-r{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dur-r select{max-width:100%;flex:1 1 140px;min-width:0}
 .dur-box .line{margin:0;padding:0;font-size:14px}
+
+/* v3.27 多裝置同步 */
+.link-badge{position:absolute;bottom:10px;left:10px;z-index:5;pointer-events:auto;display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:#dff3e4;color:#1d6b35;font-size:13px;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.link-badge[hidden]{display:none}
+.link-badge.off{background:#fde2e2;color:#a33}
+.link-badge svg{width:16px;height:16px}
+.lk-status{font-weight:700;color:var(--ink)}
+.lk-devs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.lk-dev{padding:4px 10px;border-radius:999px;background:var(--panel-2);font-size:14px}
+.lk-dev.me{background:#e5eefc}
+.lk-sec{margin:6px 0 0 18px;padding:0;font-size:14px;line-height:1.6}
 </style></head><body>
 <div class="app" id="app"></div>
 <div class="flash" id="flash"></div>
@@ -1353,6 +1364,8 @@ function vibCue(s) {
 }
 function cue(id) {
   const s = sndById(id); if (!s) return;
+  if (!LINK.applying) { LINK.recent.push({ id, t: performance.now() }); if (LINK.recent.length > 12) LINK.recent.shift(); }
+  if (linkMute('cue')) { flash(); return; } // 多裝置同步：這台不播提示音
   const m = S.settings.soundMode;
   if (m === 'mute') { flash(); return; }
   if (m === 'vibrate') { vibCue(s); return; }
@@ -1370,6 +1383,7 @@ async function startCh(k, id) {
   stopCh(k);
   const s = sndById(id); const m = S.settings.soundMode;
   if (!s || m === 'mute' || m === 'vibrate') return;
+  if (linkMute('music')) return; // 多裝置同步：這台不播音樂
   if (k === 'during' && durSeqIds().length > 1) return startSeq();
   const ch = { snd: s, gain: null, srcs: [] }; CH[k] = ch;
   if (s.kind === 'builtin') { if (!s.loop) playTimes(s, s.plays, chVol(k)); return; }
@@ -1535,7 +1549,7 @@ async function keepAwake() {
   }
   if (!ok && S.settings.wakeRemind && !wakeWarned) { wakeWarned = true; wakeTip(); }
 }
-function releaseAwake() { try { wakeLock && wakeLock.release(); } catch {} wakeLock = null; if (noSleepVid) noSleepVid.pause(); }
+function releaseAwake(force) { if (linkOn() && !force) return; try { wakeLock && wakeLock.release(); } catch {} wakeLock = null; if (noSleepVid) noSleepVid.pause(); }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && R.running && !wakeLock && 'wakeLock' in navigator)
     navigator.wakeLock.request('screen').then(w => { wakeLock = w; }).catch(() => {});
@@ -1662,7 +1676,7 @@ function buildShell() {
   <section class="stage">
     <div class="stage-head"><div class="title-pill" id="title"></div>
       <div class="timebox" id="timebox"><button class="time-pill num" id="time" data-act="toggle" aria-label="開始或暫停"></button><div class="count-pill num" id="count"></div></div></div>
-    <div class="image-wrap" id="imgWrap"><div class="image-box" id="imgBox"></div><div class="stage-ov"><div class="stage-bar" id="stageBar" hidden></div><div class="phase-tag" id="phaseTag" hidden></div></div><button type="button" class="img-fit-btn" id="imgFitBtn" data-act="imgFitCycle" hidden></button><div class="body-box" id="bodyBox" hidden><img class="body-thumb" alt=""></div><button type="button" class="body-btn" id="bodyBtn" data-act="bodyToggle" hidden></button></div>
+    <div class="image-wrap" id="imgWrap"><div class="image-box" id="imgBox"></div><div class="stage-ov"><div class="stage-bar" id="stageBar" hidden></div><div class="phase-tag" id="phaseTag" hidden></div></div><button type="button" class="link-badge" id="linkBadge" data-act="linkGo" hidden></button><button type="button" class="img-fit-btn" id="imgFitBtn" data-act="imgFitCycle" hidden></button><div class="body-box" id="bodyBox" hidden><img class="body-thumb" alt=""></div><button type="button" class="body-btn" id="bodyBtn" data-act="bodyToggle" hidden></button></div>
     <div class="splitter" id="split" role="separator" aria-orientation="horizontal" aria-label="拖曳調整圖片與說明的大小（只影響這次）" tabindex="0"><span></span><div class="sp-btns"><button type="button" class="sp-b" id="splitFlip" data-act="layFlip">⇆</button><button type="button" class="sp-b" id="splitRst" data-act="layReset" title="回到編輯時設定的比例" hidden>↺</button></div></div>
     <div class="desc" id="desc" role="region" aria-labelledby="descH"><div class="desc-h" id="descH">說明<span class="desc-nav" id="descNav" hidden><button type="button" data-act="descPrev" aria-label="上一欄">◀</button><span class="num" id="descPg"></span><button type="button" data-act="descNext" aria-label="下一欄">▶</button></span></div><div class="desc-body rich" id="descText"></div></div>
   </section>
@@ -2271,11 +2285,12 @@ function renderSettings() {
     const on = sm && SEL.keys.has(s.id);
     return `<div class="snd-row ${SV.view === 'sound' && s.id === SV.sel && !sm ? 'sel' : ''}" data-del="sound" data-key="${s.id}" ${sm ? `role="checkbox" aria-checked="${on}" tabindex="0"` : ''}>${sm ? (s.kind === 'builtin' ? '<span class="ck dis" aria-hidden="true"></span>' : ck(on)) : `<span class="note-ic">${I.note}</span>`}<button class="item-pill" ${sm ? 'tabindex="-1"' : `data-act="selSound" data-id="${s.id}"`}><span class="tx" data-fit="mq">${i + 1}.${esc(s.name)}</span></button></div>`;
   }).join('');
-  $('#setNav').innerHTML = `<button data-act="addSound">${I.plus}<span>新增音效</span></button><button class="${SV.view === 'general' ? 'on' : ''}" data-act="setView" data-v="general">${I.slider}<span>一般設定</span></button><button class="${SV.view === 'log' ? 'on' : ''}" data-act="setView" data-v="log">${I.logcal}<span>練習紀錄</span></button><button class="${SV.view === 'backup' ? 'on' : ''}" data-act="setView" data-v="backup">${I.box}<span>備份與同步</span></button><button data-act="keys">${I.keys}<span>快捷鍵</span></button>`;
+  $('#setNav').innerHTML = `<button data-act="addSound">${I.plus}<span>新增音效</span></button><button class="${SV.view === 'general' ? 'on' : ''}" data-act="setView" data-v="general">${I.slider}<span>一般設定</span></button><button class="${SV.view === 'log' ? 'on' : ''}" data-act="setView" data-v="log">${I.logcal}<span>練習紀錄</span></button><button class="${SV.view === 'backup' ? 'on' : ''}" data-act="setView" data-v="backup">${I.box}<span>備份與同步</span></button><button class="${SV.view === 'link' ? 'on' : ''}" data-act="setView" data-v="link">${RI.link}<span>多裝置同步</span></button><button data-act="keys">${I.keys}<span>快捷鍵</span></button>`;
   const m = $('#setMain');
   if (SV.view === 'general') m.innerHTML = generalHTML();
   else if (SV.view === 'backup') { m.innerHTML = backupHTML(); storageInfo(); }
   else if (SV.view === 'log') { m.innerHTML = logHTML(); bindLogSettings(); }
+  else if (SV.view === 'link') m.innerHTML = linkHTML();
   else { m.innerHTML = soundHTML(); soundSize(sndById(SV.sel)); }
   updatePreviewUI();
 }
@@ -2739,7 +2754,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.26';
+const APP_VER = '3.27';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -3006,7 +3021,7 @@ function bindEvents() {
     if (e.key === 'Escape') { if (SEL) exitSelect(); else if (SORT) exitSort(); else if (openDrawer) closeDrawers(); else if (page !== 'main') goBack(); else closeMenu(); }
   });
   document.addEventListener('pointerdown', e => { if (openDrawer && !e.target.closest('.ftab,.fpanel,.scrim,.toast')) closeDrawers(); }, true);
-  initRichView(); initRichEdit(); initLayout(); initSlots(); initPhase(); initBody(); initSndCat(); initRatioFit(); initHMS(); initV326(); initDescHist(); initRtDel(); initDescFlow();
+  initRichView(); initRichEdit(); initLayout(); initSlots(); initPhase(); initBody(); initSndCat(); initRatioFit(); initHMS(); initV326(); initLink(); initDescHist(); initRtDel(); initDescFlow();
   const ri = $('#ratioInput');
   ri.addEventListener('focus', () => { const t = curTimer(); ri.value = (t ? t.ratio || 1 : 1).toFixed(2); ri.select(); });
   ri.addEventListener('change', () => setRatio(parseFloat(ri.value)));
@@ -6227,6 +6242,341 @@ Object.assign(ACT, {
     setTimeout(() => { const b = s.querySelector('.med-pick.on') || s.querySelector('.med-pick'); b && b.focus(); }, 60);
   },
 });
+
+/* ================= v3.27 多裝置同步 =================
+   Pairing goes through the user's own Google Drive appDataFolder (only devices signed in to the same Google account can see it);
+   after that the devices talk directly over an encrypted WebRTC data channel (no relay server). Star topology: the room's host
+   relays messages between the other devices. Any device can control; each device chooses which sounds it plays. */
+const LINK = { mode: null, peers: new Map(), role: 'all', status: '', poll: 0, hb: 0, lat: 40, userTick: -1e9, sendT: 0, applying: false, mis: 0,
+  recent: [], parts: new Map(), pend: null, asked: null, retry: 0, room: null, uiT: 0 };
+try { LINK.role = localStorage.getItem('yt-link-role') || 'all'; } catch {}
+const LINK_ROLES = [['all', '全部聲音', '提示音和音樂都播'], ['music', '只播音樂', '過程音效、全域音效；不播開始、結束等提示音'], ['cue', '只播提示音', '開始、結束等提示音；不播音樂'], ['none', '不出聲', '只顯示畫面，一起計時']];
+const linkOn = () => !!LINK.mode;
+const linkOpen = () => [...LINK.peers.values()].filter(p => p.dc && p.dc.readyState === 'open');
+function linkMute(kind) { if (!linkOn()) return false; const r = LINK.role; return r === 'none' || (kind === 'cue' ? r === 'music' : r === 'cue'); }
+function devName() {
+  const ua = navigator.userAgent;
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
+  if (/iPhone/.test(ua)) return 'iPhone';
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android 手機' : 'Android 平板';
+  return /Mac/.test(ua) ? 'Mac 電腦' : '電腦';
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+/* ---------- Drive appDataFolder mailbox (files tagged with appProperties.lk) ---------- */
+const LK = {
+  async q(kind) {
+    const q = encodeURIComponent(`appProperties has { key='lk' and value='${kind}' }`);
+    const j = await (await GD.api(`${GD_FILES}?spaces=appDataFolder&q=${q}&fields=files(id,name)&pageSize=50`)).json();
+    return j.files || [];
+  },
+  async put(name, obj, kind) {
+    for (const f of await this.q(kind)) if (f.name === name) await this.del(f.id);
+    const fd = new FormData();
+    fd.append('metadata', new Blob([JSON.stringify({ name, parents: ['appDataFolder'], appProperties: { lk: kind } })], { type: 'application/json' }));
+    fd.append('file', new Blob([JSON.stringify(obj)], { type: 'application/json' }));
+    await GD.api(`${GD_UP}?uploadType=multipart&fields=id`, { method: 'POST', body: fd });
+  },
+  async get(id) { try { return await (await GD.api(`${GD_FILES}/${id}?alt=media`)).json(); } catch { return null; } },
+  async del(id) { try { await GD.api(`${GD_FILES}/${id}`, { method: 'DELETE' }); } catch {} },
+  async clear(kind) { for (const f of await this.q(kind)) await this.del(f.id); },
+};
+async function linkReady() {
+  if (S.sync.mode !== 'gdrive' || !GD.clientId()) { await dialog({ title: '需要 Google 雲端硬碟同步', body: '多裝置同步用你的 Google 帳號配對。請先到「設定 › 備份與同步」選「Google 雲端硬碟」並連結帳號，每台裝置都要登入同一個 Google 帳號。', buttons: [{ label: '知道了', value: 1, primary: true }] }); return false; }
+  let r; try { r = await GD.ready(true); } catch (e) { toast(e.message || 'Google 登入失敗'); return false; }
+  if (r !== 'ok') { toast(r === 'perm' ? '請再按一次，允許 Google 授權' : 'Google 帳號還沒連結'); return false; }
+  if (!('RTCPeerConnection' in window)) { toast('這個瀏覽器不支援裝置直接連線'); return false; }
+  return true;
+}
+function linkNewPC() { return new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }); }
+function linkIce(pc) {
+  return new Promise(res => {
+    if (pc.iceGatheringState === 'complete') return res();
+    const f = () => { if (pc.iceGatheringState === 'complete') { pc.removeEventListener('icegatheringstatechange', f); res(); } };
+    pc.addEventListener('icegatheringstatechange', f); setTimeout(res, 3000);
+  });
+}
+function linkSetStatus(s) { LINK.status = s; linkUI(); }
+function linkUI() {
+  clearTimeout(LINK.uiT);
+  LINK.uiT = setTimeout(() => {
+    const b = $('#linkBadge');
+    if (b) {
+      const n = linkOpen().length;
+      b.hidden = !linkOn();
+      b.classList.toggle('off', !n);
+      b.innerHTML = `${RI.link}<span>${n ? `已連線 ${n + 1} 台` : '連線中斷'}</span>`;
+    }
+    if (page === 'settings' && SV.view === 'link') { const m = $('#setMain'); if (m) m.innerHTML = linkHTML(); }
+  }, 60);
+}
+/* ---------- host ---------- */
+async function linkHost() {
+  if (!(await linkReady())) return;
+  linkStop(true);
+  LINK.mode = 'host'; linkSetStatus('正在開房間…');
+  try {
+    await LK.clear('room'); await LK.clear('off');
+    await LK.put('link-room.json', { host: DEV, name: devName(), at: Date.now() }, 'room');
+  } catch (e) { LINK.mode = null; linkSetStatus(''); toast('開房間失敗：' + (e.message || '連不上 Google 雲端硬碟')); return; }
+  linkSetStatus('房間已開好，請到其他裝置按「加入房間」');
+  keepAwake(); linkPollHost(); linkBeat();
+}
+async function linkPollHost() {
+  clearTimeout(LINK.poll);
+  if (LINK.mode !== 'host') return;
+  if (document.visibilityState === 'visible') {
+    try {
+      for (const f of await LK.q('off')) {
+        const o = await LK.get(f.id); await LK.del(f.id);
+        if (o && o.from && o.sdp && Date.now() - o.at < 120e3 && o.from !== DEV) linkAnswer(o).catch(() => {});
+      }
+    } catch {}
+  }
+  LINK.poll = setTimeout(linkPollHost, linkOpen().length ? 4000 : 2000);
+}
+async function linkAnswer(o) {
+  if (LINK.peers.has(o.from)) linkDrop(o.from, true);
+  const pc = linkNewPC(), p = { pc, dc: null, dev: o.from, name: o.name || '裝置', open: false };
+  LINK.peers.set(o.from, p);
+  pc.ondatachannel = e => linkBind(p, e.channel);
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') linkDrop(p.dev); };
+  await pc.setRemoteDescription({ type: 'offer', sdp: o.sdp });
+  await pc.setLocalDescription(await pc.createAnswer()); await linkIce(pc);
+  await LK.put(`link-ans-${o.from}.json`, { from: DEV, name: devName(), sdp: pc.localDescription.sdp, at: Date.now() }, 'ans-' + o.from);
+  linkSetStatus(`${p.name} 正在連線…`);
+  setTimeout(() => { if (!p.open && LINK.peers.get(p.dev) === p) { linkDrop(p.dev); linkSetStatus(`${p.name} 沒有連上，請在那台再按一次「加入房間」`); } }, 30000);
+}
+/* ---------- join ---------- */
+async function linkJoin(auto) {
+  if (!auto && !(await linkReady())) return;
+  if (auto && (await GD.ready(false).catch(() => '')) !== 'ok') { linkSetStatus('連線中斷：請按「重新連線」'); return; }
+  if (LINK.joining) return; LINK.joining = true;
+  try {
+    if (!auto) linkStop(true);
+    LINK.mode = 'join'; linkSetStatus('正在找房間…');
+    const rooms = await LK.q('room');
+    const room = rooms.length ? await LK.get(rooms[0].id) : null;
+    if (!room || !room.host) { if (!auto) { LINK.mode = null; toast('找不到房間：請先在另一台按「開房間」'); } linkSetStatus(auto ? '找不到房間，稍後再試' : ''); return; }
+    if (room.host === DEV) { LINK.mode = null; linkSetStatus(''); toast('這台就是開房間的裝置，請在其他裝置按「加入房間」'); return; }
+    LINK.room = room;
+    await LK.clear('ans-' + DEV);
+    for (const d of [...LINK.peers.keys()]) linkDrop(d, true);
+    const pc = linkNewPC(), p = { pc, dc: null, dev: room.host, name: room.name || '主機', open: false };
+    LINK.peers.set(room.host, p);
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') linkDrop(p.dev); };
+    linkBind(p, pc.createDataChannel('yt', { ordered: true }));
+    await pc.setLocalDescription(await pc.createOffer()); await linkIce(pc);
+    await LK.put(`link-off-${DEV}.json`, { from: DEV, name: devName(), sdp: pc.localDescription.sdp, at: Date.now() }, 'off');
+    linkSetStatus(`等待 ${p.name} 回應…`);
+    const t0 = Date.now();
+    while (LINK.mode === 'join' && LINK.peers.get(room.host) === p && Date.now() - t0 < 30000) {
+      await sleep(1500);
+      const a = await LK.q('ans-' + DEV).catch(() => []);
+      if (!a.length) continue;
+      const o = await LK.get(a[0].id); await LK.del(a[0].id);
+      if (o && o.sdp) { await pc.setRemoteDescription({ type: 'answer', sdp: o.sdp }); linkSetStatus('連線中…'); }
+      await sleep(12000);
+      break;
+    }
+    if (LINK.mode === 'join' && !p.open) { linkDrop(p.dev, true); linkSetStatus(`沒有連上 ${p.name}：請確認那台的房間還開著、App 在前景、兩台在同一個網路`); linkRetry(); }
+  } catch (e) { linkSetStatus('連線失敗：' + (e.message || '')); linkRetry(); }
+  finally { LINK.joining = false; }
+}
+function linkRetry() { clearTimeout(LINK.retry); if (LINK.mode === 'join') LINK.retry = setTimeout(() => { if (LINK.mode === 'join' && !linkOpen().length && document.visibilityState === 'visible') linkJoin(true); }, 8000); }
+/* ---------- channel ---------- */
+function linkBind(p, dc) {
+  p.dc = dc;
+  dc.onopen = () => {
+    p.open = true; linkSetStatus('已連線'); toast(`已和 ${p.name} 連線`); keepAwake();
+    if (LINK.mode === 'join') linkSendTo(p, { type: 'hello', from: DEV }); else linkSendTo(p, linkState({ full: true }));
+    linkBeat();
+  };
+  dc.onclose = () => {
+    if (!p.open) return; p.open = false;
+    if (LINK.peers.get(p.dev) === p) LINK.peers.delete(p.dev);
+    if (!linkOn()) return;
+    toast(`和 ${p.name} 的連線中斷了`);
+    linkSetStatus(LINK.mode === 'join' ? '連線中斷，會自動重新連線' : linkOpen().length ? '已連線' : '房間開著，等待其他裝置加入');
+    linkRetry();
+  };
+  dc.onmessage = e => linkRecv(p, e.data);
+}
+function linkDrop(dev, quiet) {
+  const p = LINK.peers.get(dev); if (!p) return;
+  LINK.peers.delete(dev); p.open = false;
+  try { p.dc && p.dc.close(); } catch {} try { p.pc.close(); } catch {}
+  if (!quiet) linkUI();
+}
+function linkSendTo(p, m) { try { if (p.dc && p.dc.readyState === 'open') p.dc.send(typeof m === 'string' ? m : JSON.stringify(m)); } catch {} }
+function linkBroadcast(m, except) { const s = typeof m === 'string' ? m : JSON.stringify(m); for (const p of linkOpen()) if (p.dev !== except) linkSendTo(p, s); }
+function linkStop(silent) {
+  clearTimeout(LINK.poll); clearTimeout(LINK.retry); clearInterval(LINK.hb);
+  linkBroadcast({ type: 'bye', from: DEV });
+  const was = LINK.mode; LINK.mode = null;
+  for (const d of [...LINK.peers.keys()]) linkDrop(d, true);
+  if (was && GD.token) { (was === 'host' ? LK.clear('room').then(() => LK.clear('off')) : LK.clear('ans-' + DEV)).catch(() => {}); }
+  LINK.pend = null; LINK.parts.clear();
+  if (!R.running) releaseAwake(true);
+  if (!silent) { linkSetStatus(''); toast('已中斷多裝置同步'); } else linkUI();
+}
+function linkBeat() {
+  clearInterval(LINK.hb);
+  LINK.hb = setInterval(() => {
+    if (!linkOpen().length) return;
+    linkBroadcast({ type: 'ping', t: performance.now(), from: DEV });
+    if (LINK.mode === 'host') linkBroadcast(linkState({ hb: true, cues: [] }));
+  }, 5000);
+}
+/* ---------- state ---------- */
+function linkState(extra) {
+  const now = performance.now();
+  return Object.assign({ type: 'st', from: DEV, tid: S.currentTimerId, idx: R.idx, phase: R.phase, el: R.elapsed, gel: R.gElapsed, run: R.running, fin: R.finished,
+    med: R.medPick || {}, rep: R.rep || 0, dpos: DPOS, qt: QT ? QT.timer : null, cues: LINK.recent.filter(c => c.t >= LINK.userTick - 50 && now - c.t < 2000).map(c => c.id) }, extra);
+}
+function linkTouched() {
+  if (!linkOpen().length || LINK.applying) return;
+  LINK.userTick = performance.now();
+  clearTimeout(LINK.sendT);
+  LINK.sendT = setTimeout(() => linkBroadcast(linkState()), 250);
+}
+function linkRecv(p, raw) {
+  let m; try { m = JSON.parse(raw); } catch { return; }
+  if (LINK.mode === 'host' && !['ping', 'pong', 'hello', 'bye', 'gone'].includes(m.type)) {
+    if (m.to && m.to !== DEV) { const q = LINK.peers.get(m.to); if (q) linkSendTo(q, raw); return; }
+    if (!m.to) linkBroadcast(raw, p.dev);
+  }
+  if (m.to && m.to !== DEV) return;
+  switch (m.type) {
+    case 'ping': linkSendTo(p, { type: 'pong', t: m.t }); break;
+    case 'pong': LINK.lat = clamp((performance.now() - m.t) / 2, 2, 800); break;
+    case 'hello': linkSendTo(p, linkState({ full: true, cues: [] })); break;
+    case 'st': m.recvAt = performance.now(); linkApply(m); break;
+    case 'need': linkGive(m); break;
+    case 'part': linkPart(m); break;
+    case 'bye': if (m.from !== p.dev) break; if (LINK.mode === 'join') { toast(`${p.name} 已關閉房間`); linkStop(true); linkSetStatus('房間已關閉'); } else linkDrop(p.dev); break;
+    case 'gone': if (m.from !== p.dev) break; linkDrop(p.dev); linkSetStatus(LINK.mode === 'join' ? '連線中斷，會自動重新連線' : linkOpen().length ? '已連線' : '房間開著，等待其他裝置加入'); linkRetry(); break;
+  }
+}
+function linkApply(st) {
+  if (st.tid && !S.timers[st.tid] && !st.qt) {
+    LINK.pend = st;
+    if (!LINK.asked || LINK.asked.tid !== st.tid || Date.now() - LINK.asked.t > 15000) { LINK.asked = { tid: st.tid, t: Date.now() }; linkBroadcast({ type: 'need', tid: st.tid, from: DEV }); linkSetStatus('正在接收計時器模組…'); }
+    return;
+  }
+  const lat = st.run ? LINK.lat + (performance.now() - (st.recvAt || performance.now())) : 0;
+  const el = st.el + lat, gel = st.gel + lat;
+  const qtDiff = (st.qt ? stable(st.qt) : '') !== (QT ? stable(QT.timer) : '');
+  const same = !qtDiff && (st.qt || st.tid === S.currentTimerId) && st.idx === R.idx && st.phase === R.phase && !!st.run === !!R.running && !!st.fin === !!R.finished
+    && stable(st.med || {}) === stable(R.medPick || {});
+  if (st.hb) { if (!same) { if (++LINK.mis < 2) return; } else LINK.mis = 0; }
+  LINK.mis = 0;
+  LINK.applying = true;
+  try {
+    if (same && !st.full) {
+      const d = Math.abs(R.elapsed - el);
+      if (d > (st.hb ? 400 : 250)) {
+        R.elapsed = el; R.gElapsed = gel; R.lastSec = -1; R.lastGSec = -1; if (st.rep != null) R.rep = st.rep;
+        if (d > 1500 && R.running) { const t = curTimer(), it = t && t.items[R.idx]; R.dKey = null; DPOS = st.dpos || null; if (R.phase === 'main' && it) startCh('during', slotSnd(it, 'during')); if (t) startCh('global', t.globalSound); }
+      }
+    } else {
+      if (qtDiff) { QT = st.qt ? { prevId: QT ? QT.prevId : S.currentTimerId, timer: clone(st.qt) } : null; resetRun(); }
+      if (st.tid !== S.currentTimerId && S.timers[st.tid] && !st.qt) { S.currentTimerId = st.tid; resetTempLayout(); resetRun(); save(); }
+      stopAllSound(); PEEK = null;
+      Object.assign(R, { idx: st.idx, phase: st.phase, elapsed: el, gElapsed: gel, finished: !!st.fin, medPick: Object.assign({}, st.med), rep: st.rep || 0, lastSec: -1, lastGSec: -1, dKey: null });
+      DPOS = st.dpos || null;
+      const t = curTimer(), it = t && t.items[R.idx];
+      R.running = !!st.run && !!it;
+      if (R.running) {
+        R.last = performance.now(); preloadTimer(t);
+        if (R.phase === 'main') startCh('during', slotSnd(it, 'during'));
+        startCh('global', t.globalSound); keepAwake();
+      }
+      renderMain();
+    }
+    (st.cues || []).forEach(id => cue(id));
+  } finally { LINK.applying = false; }
+}
+/* ---------- send a 計時器模組 the other device doesn't have (with its pictures and sounds) ---------- */
+async function linkGive(m) {
+  const t = S.timers[m.tid]; if (!t) return;
+  const sids = new Set([t.globalSound]);
+  t.items.forEach(it => ['start', 'during', 'end'].forEach(k => slotList(it, k).forEach(x => sids.add(x))));
+  const sounds = S.sounds.filter(s => sids.has(s.id) && s.kind !== 'builtin');
+  const g = S.groups.find(x => x.id === t.g) || S.groups.find(x => x.timerIds.includes(t.id));
+  const media = {};
+  for (const id of referencedMedia({ timers: { [t.id]: t }, sounds })) { const b = await Store.getMedia(id); if (b) media[id] = await blobToDataURL(b); }
+  const text = JSON.stringify({ timer: t, group: g ? { id: g.id, name: g.name, timerIds: [t.id], u: g.u, d: g.d } : null, sounds, media });
+  const k = uid(), N = 48000, n = Math.ceil(text.length / N);
+  const p = LINK.mode === 'host' ? LINK.peers.get(m.from) : linkOpen()[0]; if (!p) return;
+  for (let i = 0; i < n; i++) {
+    while (p.dc && p.dc.bufferedAmount > 1e6) await sleep(40);
+    if (!p.dc || p.dc.readyState !== 'open') return;
+    linkSendTo(p, { type: 'part', to: m.from, from: DEV, k, i, n, d: text.slice(i * N, (i + 1) * N) });
+  }
+}
+function linkPart(m) {
+  let e = LINK.parts.get(m.k); if (!e) { e = { n: m.n, got: 0, a: [] }; LINK.parts.set(m.k, e); }
+  if (e.a[m.i] == null) { e.a[m.i] = m.d; e.got++; }
+  linkSetStatus(`正在接收計時器模組… ${Math.round(e.got / e.n * 100)}%`);
+  if (e.got < e.n) return;
+  LINK.parts.delete(m.k);
+  let x; try { x = JSON.parse(e.a.join('')); } catch { return; }
+  linkTake(x).catch(() => toast('接收計時器模組失敗'));
+}
+async function linkTake(x) {
+  const id = x.timer.id;
+  if (!S.timers[id]) {
+    for (const [mid, d] of Object.entries(x.media || {})) { try { await Store.putMedia(mid, dataURLToBlob(d)); } catch {} }
+    const L = clone(localData()); delete L.deleted['timer:' + id];
+    const haveS = new Set(S.sounds.map(s => s.id)), haveG = x.group && S.groups.some(g => g.id === x.group.id);
+    const tm = Object.assign({}, x.timer, { u: Math.max(x.timer.u || 0, Date.now()) });
+    applyData(mergeData(L, { timers: { [id]: tm }, groups: x.group && !haveG ? [x.group] : [], sounds: (x.sounds || []).filter(s => !haveS.has(s.id)), deleted: {} }));
+    if (Sync.schedule) Sync.schedule();
+    toast(`已收到計時器模組「${x.timer.name || ''}」`);
+  }
+  linkSetStatus('已連線');
+  if (LINK.pend && LINK.pend.tid === id) { const st = LINK.pend; LINK.pend = null; linkApply(Object.assign(st, { hb: false, full: true, cues: [] })); }
+  else rerenderAll();
+}
+/* ---------- settings page ---------- */
+function linkHTML() {
+  const ps = linkOpen();
+  const role = LINK_ROLES.map(([k, n, d]) => `<button class="mode-opt" role="radio" aria-checked="${LINK.role === k}" data-act="linkRole" data-r="${k}"><span class="box"></span><span>${n}<small>${d}</small></span></button>`).join('');
+  const list = linkOn() ? `<div class="lk-devs"><div class="lk-dev me">${esc(devName())}（這台）${LINK.mode === 'host' ? '・房間' : ''}</div>${ps.map(p => `<div class="lk-dev">${esc(p.name)}${LINK.mode === 'join' ? '・房間' : ''}</div>`).join('')}</div>` : '';
+  return `<h1>多裝置同步</h1>
+  <div class="card"><h2>連線</h2><p>手機、平板、電腦連成一組一起計時：任何一台按開始、暫停、下一個、改冥想時間，其他台都會跟著動。每台都要在「備份與同步」登入<b>同一個 Google 帳號</b>。</p>
+    ${LINK.status ? `<p class="lk-status">${esc(LINK.status)}</p>` : ''}${list}
+    <div class="btnrow">${!linkOn() ? '<button class="save-btn" data-act="linkHost">開房間</button><button class="save-btn alt" data-act="linkJoin">加入房間</button>'
+      : `${LINK.mode === 'join' && !ps.length ? '<button class="save-btn" data-act="linkJoin">重新連線</button>' : ''}<button class="save-btn alt" data-act="linkStop">中斷連線</button>`}</div>
+    <p class="hint">先在一台按「開房間」，再到其他台按「加入房間」。連線時 App 要留在前景、螢幕會保持亮著；切到別的 App 會暫時斷線，回來後會自動重新連線並跟上進度。</p></div>
+  <div class="card"><h2>這台播哪些聲音</h2><p>只在多裝置同步時有效，每台裝置分開設定。例如：手機接揚聲器選「只播音樂」，平板戴耳機選「只播提示音」。</p>
+    <div class="sync-modes" role="radiogroup" aria-label="這台播哪些聲音">${role}</div></div>
+  <details class="card adv"><summary>安全性說明</summary><ul class="lk-sec">
+    <li>配對用你自己的 Google 雲端硬碟（App 專用的隱藏資料夾）交換連線資訊，只有登入同一個 Google 帳號的裝置看得到；配對完成就刪除</li>
+    <li>連上後兩台直接連線，使用瀏覽器強制的加密（WebRTC／DTLS），不經過轉送伺服器</li>
+    <li>配對時會問 Google 的公用 STUN 伺服器「這台在網路上的位址」，只會知道位址，看不到任何內容</li>
+    <li>只傳計時指令（第幾個、經過幾秒、開始或暫停）；對方沒有這個計時器模組時才會傳模組內容和它的圖片、音效</li>
+    <li>不傳 Google 登入資訊、練習紀錄或其他設定</li></ul></details>`;
+}
+Object.assign(ACT, {
+  linkHost: () => linkHost(),
+  linkJoin: () => linkJoin(false),
+  linkStop: () => linkStop(false),
+  linkRole: a => { LINK.role = a.dataset.r; try { localStorage.setItem('yt-link-role', LINK.role); } catch {} linkUI();
+    if (R.running) { const t = curTimer(), it = t && t.items[R.idx]; stopCh('during'); stopCh('global'); if (it && R.phase === 'main') startCh('during', slotSnd(it, 'during')); if (t) startCh('global', t.globalSound); } },
+  linkGo: () => { SV.view = 'link'; SV.detail = isPortrait(); renderSettings(); showPage('settings'); },
+});
+function initLink() {
+  addEventListener('pointerup', linkTouched, true);
+  addEventListener('keydown', linkTouched, true);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !linkOn()) return;
+    keepAwake();
+    if (LINK.mode === 'join') { if (linkOpen().length) linkBroadcast({ type: 'hello', from: DEV }); else linkJoin(true); }
+    else if (LINK.mode === 'host') { linkPollHost(); linkBroadcast(linkState({ full: true, cues: [] })); }
+  });
+  addEventListener('pagehide', () => { if (linkOn()) linkBroadcast({ type: 'gone', from: DEV }); });
+}
 
 /* ================= boot ================= */
 (async () => {
