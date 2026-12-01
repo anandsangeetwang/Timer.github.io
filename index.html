@@ -1098,6 +1098,9 @@ span.tag{cursor:default}
 .lk-dev.me{background:#e5eefc}
 .lk-sec{margin:6px 0 0 18px;padding:0;font-size:14px;line-height:1.6}
 .lk-diag{white-space:pre-wrap;word-break:break-all;font-size:12px;line-height:1.5;background:var(--white);border-radius:10px;padding:10px;max-height:360px;overflow:auto;user-select:text;-webkit-user-select:text}
+.relax-l small{display:block;color:var(--ink-soft);font-size:12px;font-weight:400}
+.relax-l span{display:flex;flex-direction:column}
+.relax-r{display:flex;justify-content:space-between;padding:4px 2px;font-size:15px}
 </style></head><body>
 <div class="app" id="app"></div>
 <div class="flash" id="flash"></div>
@@ -1268,8 +1271,8 @@ function touchPrefs() { S.settingsU = Date.now(); S.sync.changedAt = Date.now();
 function tomb(kind, id) { S.deleted[kind + ':' + id] = Date.now(); S.sync.changedAt = Date.now(); Sync.schedule(); }
 const curTimer = () => (QT && QT.timer) || (S && S.timers[S.currentTimerId]) || null; // QT = 臨時計時器 (stage.js)
 // it.noRatio = this 計時器 keeps its own time / count whatever the 時間比例 is
-const scaledSec = (it, t) => it.med && it.mode === 'down' ? Math.max(1, (R.medPick && R.medPick[it.id]) || it.sec) : it.noRatio ? Math.max(1, it.sec) : Math.max(1, Math.round(it.sec * (t.ratio || 1)));
-const repN = it => it && it.mode === 'down' && !it.med ? clamp(Math.round(+it.rep || 1), 1, 99) : 1; // v3.26 重複 N 次
+const scaledSec = (it, t) => it.relax && it.mode === 'down' ? (R.course ? courseMin(R.course) * 60 : Math.max(1, it.sec)) : it.med && it.mode === 'down' ? Math.max(1, (R.medPick && R.medPick[it.id]) || it.sec) : it.noRatio ? Math.max(1, it.sec) : Math.max(1, Math.round(it.sec * (t.ratio || 1)));
+const repN = it => it && it.mode === 'down' && !it.med && !it.relax ? clamp(Math.round(+it.rep || 1), 1, 99) : 1; // v3.26 重複 N 次
 const mainSec = (it, t) => scaledSec(it, t) * repN(it);
 const scaledCount = (it, t) => it.noRatio ? Math.max(1, it.count || 0) : Math.max(1, Math.round((it.count || 0) * (t.ratio || 1)));
 const fmtRatio = r => r.toFixed(2).padStart(5, '0') + '倍';
@@ -1439,7 +1442,7 @@ function phaseMs(it, t, ph) {
   return it.mode === 'down' ? mainSec(it, t) * 1000 : Infinity;
 }
 function resetRun() {
-  R.running = false; R.idx = 0; R.elapsed = 0; R.gElapsed = 0; R.finished = false; R.lastSec = -1; R.lastGSec = -1; R.medPick = {}; R.rep = 0; R.dKey = null; DPOS = null;
+  R.running = false; R.idx = 0; R.elapsed = 0; R.gElapsed = 0; R.finished = false; R.lastSec = -1; R.lastGSec = -1; R.medPick = {}; R.course = null; R.rep = 0; R.dKey = null; DPOS = null;
   const t = curTimer(); R.phase = firstPhase(t && t.items[0]); stopAllSound(); releaseAwake(); PEEK = null;
 }
 function enterMain(it) { R.phase = 'main'; R.elapsed = 0; R.lastSec = -1; R.rep = 0; R.dKey = null; if (R.running) { cue(slotSnd(it, 'start')); startCh('during', slotSnd(it, 'during')); } }
@@ -1483,6 +1486,7 @@ function play() {
   const t = curTimer();
   if (!t || !t.items.length) { toast('這個計時器還沒有項目'); return; }
   if (R.finished) resetRun();
+  if (relaxNeed(t)) { courseAsk().then(ok => { if (ok) play(); }); return; }
   if (medNeed(t).length) { medAsk(t).then(ok => { if (ok) play(); }); return; }
   preloadTimer(t);
   R.running = true; R.last = performance.now();
@@ -2183,7 +2187,8 @@ function renderEditForm() {
   <div class="form-box">
     <input class="ititle" id="eTitle" value="${esc(it.title)}" maxlength="20" aria-label="計時標題">
     <div class="modes"><button type="button" class="mode-c" data-act="setMode" data-m="down" aria-pressed="${it.mode === 'down' && !it.med}">倒數計時</button><button type="button" class="mode-c" data-act="setMode" data-m="up" aria-pressed="${it.mode === 'up'}">計時器</button><button type="button" class="mode-c" data-act="setMode" data-m="med" aria-pressed="${isMed(it)}">冥想計時</button></div>
-    ${isMed(it) ? medEditHTML(it) : `<div class="spins">${spins}</div>`}
+    ${isMed(it) ? medEditHTML(it) : isRelax(it) ? relaxBoxHTML() : `<div class="spins">${spins}</div>`}
+    ${it.mode === 'down' && !isMed(it) ? relaxEditHTML(it) : ''}
     ${repEditHTML(it)}
     ${chainEditHTML(it)}
     ${phaseEditHTML(it)}
@@ -2755,7 +2760,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.30';
+const APP_VER = '3.31';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -2956,8 +2961,8 @@ const ACT = {
   selItem: a => { stopPv(); E.sel = +a.dataset.i; if (isPortrait()) { E.detail = true; if (useHistory) repush(); } renderEdit(); },
   setMode: a => {
     const it = selItem(), m = a.dataset.m;
-    if (m === 'med') { if (isMed(it)) return; it.mode = 'down'; const cur = Math.round(it.sec / 60); it.med = { opts: MED_DEF.slice() }; it.sec = (MED_DEF.includes(cur) ? cur : 11) * 60; markDirty(); renderEditForm(); return; }
-    if (it.mode !== m || it.med) { delete it.med; it.mode = m; if (it.mode === 'down' && it.sec < 1) it.sec = 60; if (it.mode === 'up' && it.count < 1) it.count = 10; markDirty(); renderEditForm(); }
+    if (m === 'med') { if (isMed(it)) return; delete it.relax; it.mode = 'down'; const cur = Math.round(it.sec / 60); it.med = { opts: MED_DEF.slice() }; it.sec = (MED_DEF.includes(cur) ? cur : 11) * 60; markDirty(); renderEditForm(); return; }
+    if (it.mode !== m || it.med) { delete it.med; if (m !== 'down') delete it.relax; it.mode = m; if (it.mode === 'down' && it.sec < 1) it.sec = 60; if (it.mode === 'up' && it.count < 1) it.count = 10; markDirty(); renderEditForm(); }
   },
   spin: a => applySpin(a.dataset.f, +a.dataset.d),
   noRatio: () => { const it = selItem(); if (it.noRatio) delete it.noRatio; else it.noRatio = true; markDirty(); renderEditForm(); },
@@ -4784,11 +4789,12 @@ function updPhaseTag() {
   if (it && !R.finished && !PEEK) {
     if (R.phase === 'prep') { k = 'prep'; html = `<span class="pt-l">講解・準備</span><span class="pt-s">接著開始「${esc(it.title || '未命名')}」</span><button type="button" class="pt-b" data-act="phaseSkip">跳過 ▸</button>`; }
     else if (R.phase === 'rest') { k = 'rest'; html = `<span class="pt-l">放鬆休息</span><span class="pt-s">${next ? `下一個：${esc(next.title || '未命名')}` : '這是最後一個'}</span><button type="button" class="pt-b" data-act="phaseSkip">${next ? '跳過 ▸' : '結束'}</button>`; }
+    else if (isRelax(it)) { k = 'med'; html = `<span class="pt-l">大休息</span><span class="pt-s">${R.course ? `${esc(courseName(R.course))} ${courseMin(R.course)} 分鐘` : `${Math.round(it.sec / 60)} 分鐘`}</span><button type="button" class="pt-b" data-act="courseChange">早課／常規課 ▾</button>`; }
     else if (isMed(it)) { k = 'med'; const cur = Math.round(scaledSec(it, t) / 60); html = `<span class="pt-l">冥想</span><span class="pt-s">這次 ${esc(medName(cur))}</span><button type="button" class="pt-b" data-act="medChange">改時間 ▾</button>`; }
     else if (repN(it) > 1) { k = 'rep'; html = `<span class="pt-l">第 ${(R.rep || 0) + 1} / ${repN(it)} 次</span><span class="pt-s">每次 ${fmtMS(scaledSec(it, t))}，連續不休息</span>`; }
     else if (it.mode === 'up' && (R.running || R.elapsed > 0)) { k = 'up'; html = `<button type="button" class="pt-b" data-act="phaseSkip">完成這個動作 ▸${restSec(it) ? ` 休息 ${fmtMS(restSec(it))}` : ''}</button>`; }
   }
-  const key = k + '|' + R.idx + '|' + (it && it.id) + '|' + (t && t.id) + '|' + (R.rep || 0) + '|' + (it && t ? scaledSec(it, t) : '');
+  const key = k + '|' + R.idx + '|' + (it && it.id) + '|' + (t && t.id) + '|' + (R.rep || 0) + '|' + (it && t ? scaledSec(it, t) : '') + '|' + (R.course || '');
   const tb = $('#timebox'); tb.classList.toggle('ph-prep', k === 'prep'); tb.classList.toggle('ph-rest', k === 'rest');
   if (k === 'prep' && R.running) bodySpeak(it); else if (k !== 'prep') bodySaid = '';
   if (key === phaseKey) return; phaseKey = key;
@@ -5091,14 +5097,14 @@ function parseHMS(v) {
 }
 function ratioParts(t) {
   let fixed = 0, scal = 0;
-  for (const it of t.items) { fixed += prepSec(it) + restSec(it); if (it.mode === 'down') { if (it.noRatio || it.med) fixed += it.sec; else scal += it.sec * repN(it); } }
+  for (const it of t.items) { fixed += prepSec(it) + restSec(it); if (it.mode === 'down') { if (it.noRatio || it.med || it.relax) fixed += it.sec; else scal += it.sec * repN(it); } }
   return { fixed, scal };
 }
 function renderRatioFit() {
   const box = $('#rFit'); if (!box) return;
   if (box.contains(document.activeElement)) return; // don't wipe what is being typed
   const t = curTimer(); if (!t) { box.innerHTML = ''; return; }
-  const cands = t.items.map((it, i) => ({ it, i })).filter(x => x.it.mode === 'down' && !x.it.noRatio && !x.it.med);
+  const cands = t.items.map((it, i) => ({ it, i })).filter(x => x.it.mode === 'down' && !x.it.noRatio && !x.it.med && !x.it.relax);
   if (!cands.length) { box.innerHTML = '<p class="note">沒有可以依比例調整的倒數計時器</p>'; return; }
   const curI = cands.some(x => x.i === R.idx) ? R.idx : cands[0].i, cur = t.items[curI];
   const { fixed, scal } = ratioParts(t), total = fixed + Math.round(scal * (t.ratio || 1));
@@ -5734,7 +5740,8 @@ function setReviewed(t, v) {
 /* ---------- log dialog (after a full run, or added by hand) ---------- */
 function logDialog(t, { auto = false } = {}) {
   if (!t || !S.timers[t.id] || document.querySelector('.scrim')) return;
-  const types = logTypes(), last = types.some(x => x.id === S.settings.logLast) ? S.settings.logLast : types[0].id;
+  const types = logTypes(), cpre = R.course && types.find(x => x.name === courseName(R.course));
+  const last = cpre ? cpre.id : types.some(x => x.id === S.settings.logLast) ? S.settings.logLast : types[0].id;
   const s = document.createElement('div'); s.className = 'scrim';
   s.innerHTML = `<div class="dialog lg-dlg" role="dialog" aria-modal="true" aria-label="記錄練習"><h3>${auto ? '練習完成，要記錄嗎？' : '記錄一次練習'}</h3>
     <div class="body"><div class="tn-name">${esc(t.name)}</div>
@@ -6134,13 +6141,14 @@ function chainSync() {
       x.mode = it.mode; x.sec = it.sec; x.count = it.count;
       if (it.med) x.med = clone(it.med); else delete x.med;
       if (it.rep > 1) x.rep = it.rep; else delete x.rep;
+      if (it.relax) x.relax = true; else delete x.relax;
       if (it.noRatio) x.noRatio = true; else delete x.noRatio;
     }
   }
   items.forEach((x, i) => { if (!x.chain) return; if (items[i - 1] && items[i - 1].chain === x.chain) x.prep = 0; if (items[i + 1] && items[i + 1].chain === x.chain) x.rest = 0; });
 }
 function repEditHTML(it) {
-  if (it.mode !== 'down' || isMed(it)) return '';
+  if (it.mode !== 'down' || isMed(it) || it.relax) return '';
   const n = repN(it);
   return `<div class="rep-row" title="同一個動作連續做幾次：每次一樣的時間，中間沒有講解和休息；每次開始會播起始音效"><span class="rep-l">重複</span><button type="button" data-act="repStep" data-d="-1" aria-label="少一次" ${n > 1 ? '' : 'disabled'}>−</button><b class="num">${n}</b><span>次</span><button type="button" data-act="repStep" data-d="1" aria-label="多一次">＋</button>
     <small>${n > 1 ? `每次 ${fmtMS(it.sec)}，共 ${fmtMS(it.sec * n)}，中間不講解、不休息` : '1 次 = 不重複'}</small></div>`;
@@ -6530,7 +6538,7 @@ function linkBeat() {
 function linkState(extra) {
   const now = performance.now();
   return Object.assign({ type: 'st', from: DEV, tid: S.currentTimerId, idx: R.idx, phase: R.phase, el: R.elapsed, gel: R.gElapsed, run: R.running, fin: R.finished,
-    med: R.medPick || {}, rep: R.rep || 0, dpos: DPOS, qt: QT ? QT.timer : null, cues: LINK.recent.filter(c => c.t >= LINK.userTick - 50 && now - c.t < 2000).map(c => c.id) }, extra);
+    med: R.medPick || {}, rep: R.rep || 0, dpos: DPOS, qt: QT ? QT.timer : null, course: R.course || null, cues: LINK.recent.filter(c => c.t >= LINK.userTick - 50 && now - c.t < 2000).map(c => c.id) }, extra);
 }
 function linkTouched() {
   if (!linkOpen().length || LINK.applying) return;
@@ -6566,7 +6574,7 @@ function linkApply(st) {
   const el = st.el + lat, gel = st.gel + lat;
   const qtDiff = (st.qt ? stable(st.qt) : '') !== (QT ? stable(QT.timer) : '');
   const same = !qtDiff && (st.qt || st.tid === S.currentTimerId) && st.idx === R.idx && st.phase === R.phase && !!st.run === !!R.running && !!st.fin === !!R.finished
-    && stable(st.med || {}) === stable(R.medPick || {});
+    && stable(st.med || {}) === stable(R.medPick || {}) && (st.course || null) === (R.course || null);
   if (st.hb) { if (!same) { if (++LINK.mis < 2) return; } else LINK.mis = 0; }
   LINK.mis = 0;
   LINK.applying = true;
@@ -6581,7 +6589,7 @@ function linkApply(st) {
       if (qtDiff) { QT = st.qt ? { prevId: QT ? QT.prevId : S.currentTimerId, timer: clone(st.qt) } : null; resetRun(); }
       if (st.tid !== S.currentTimerId && S.timers[st.tid] && !st.qt) { S.currentTimerId = st.tid; resetTempLayout(); resetRun(); save(); }
       stopAllSound(); PEEK = null;
-      Object.assign(R, { idx: st.idx, phase: st.phase, elapsed: el, gElapsed: gel, finished: !!st.fin, medPick: Object.assign({}, st.med), rep: st.rep || 0, lastSec: -1, lastGSec: -1, dKey: null });
+      Object.assign(R, { idx: st.idx, phase: st.phase, elapsed: el, gElapsed: gel, finished: !!st.fin, medPick: Object.assign({}, st.med), course: st.course || null, rep: st.rep || 0, lastSec: -1, lastGSec: -1, dKey: null });
       DPOS = st.dpos || null;
       const t = curTimer(), it = t && t.items[R.idx];
       R.running = !!st.run && !!it;
@@ -6685,6 +6693,90 @@ function initLink() {
   });
   addEventListener('pagehide', () => { if (linkOn()) linkBroadcast({ type: 'gone', from: DEV }); });
 }
+
+/* ================= v3.31 大休息（it.relax）：開始時詢問早課 5 分鐘／常規課 10 分鐘 ================= */
+const COURSES = [['am', '早課', 5], ['reg', '常規課', 10]];
+const courseName = c => (COURSES.find(x => x[0] === c) || [])[1] || '';
+const courseMin = c => (COURSES.find(x => x[0] === c) || [])[2] || 10;
+const isRelax = it => !!(it && it.relax && it.mode === 'down');
+const relaxNeed = t => !!(t && !R.course && t.items.some(isRelax));
+const RELAX_WAKE_TXT = `慢慢的注意力回到身體上
+
+動動手指頭
+動動腳指頭
+手繞著手腕畫圓圈
+腳繞著腳踝畫圓圈
+(5圈..)
+反方向
+(5圈..)
+
+[身體上下對拉]
+雙手食指交扣高舉過頭
+深深的吸氣伸個懶腰、腳背下壓
+吐氣放鬆
+ [貓伸展式]
+維持雙手在頭頂上方
+吸氣 將左腿帶到胸口 倒向右側地板 吐氣 停留一個呼吸
+吸氣帶回來，腳放回地板、換腳
+吸氣 將右腿帶到胸口 倒向右側地板 吐氣 停留一個呼吸
+吸氣帶回來，腳放回地板、換腳
+(左右在各做一次)
+[掌心摩擦]
+雙手雙腳掌心互戳
+1.搓熱的腳踩在瑜珈墊上
+2.手呈杯狀，輕放在眼窩上，眼睛轉動....眼睛睜開，讓雙手慢慢地往天空的方向遠離雙眼
+[背部滾動]
+雙腳彎曲手抱著小腿
+左右搖一搖
+前後滾一滾被按摩脊椎
+(5-10下)
+順勢做起身`;
+function relaxDefaults(it) {
+  const fresh = !it.title || /^計時(標題|器)\s*\d*$/.test(it.title);
+  if (fresh) it.title = '大休息（攤屍式）';
+  if (!String(it.desc || '').trim()) {
+    const lines = ['Deep Relaxation', '🟢', '平躺，完全放鬆', '🟩', ...RELAX_WAKE_TXT.split('\n')];
+    it.desc = lines.join('\n');
+    it.descHtml = `<div><span style="color: rgb(138, 146, 156);">${esc(lines[0])}</span></div>` + lines.slice(1).map(l => `<div>${l.trim() ? esc(l) : '<br>'}</div>`).join('');
+  }
+  it.mode = 'down'; delete it.med; delete it.rep;
+  it.sec = courseMin('reg') * 60;
+  if (fresh || it.prep == null || it.prep === 60) it.prep = 10;
+  it.rest = 0;
+}
+function relaxEditHTML(it) {
+  return `<div class="line relax-l"><span>大休息<small>開始計時時詢問：早課 ${courseMin('am')} 分鐘、常規課 ${courseMin('reg')} 分鐘</small></span><button type="button" class="toggle" role="switch" aria-checked="${isRelax(it)}" data-act="relaxT" aria-label="大休息"></button></div>`;
+}
+function relaxBoxHTML() {
+  return `<div class="med-box relax-box"><div class="med-h">大休息的時間</div>${COURSES.map(([k, n, m]) => `<div class="relax-r"><b>${n}</b><span>${m} 分鐘</span></div>`).join('')}<p class="hint">按開始時選這次是早課還是常規課；時間不受時間比例影響。</p></div>`;
+}
+function courseDlg(title, cur) {
+  return new Promise(res => {
+    const def = cur || S.settings.courseLast || 'reg';
+    const s = document.createElement('div'); s.className = 'scrim';
+    s.innerHTML = `<div class="dialog med-dlg" role="dialog" aria-modal="true" aria-label="${title}"><h3>${title}</h3><div class="body"><div class="med-q">
+      ${COURSES.map(([k, n, m]) => `<button type="button" class="med-pick ${k === def ? 'on' : ''}" data-c="${k}" aria-pressed="${k === def}"><b>${n}</b><small>大休息 ${m} 分鐘</small></button>`).join('')}</div></div>
+      <div class="btns"><button type="button" data-cq="0">取消</button></div></div>`;
+    document.body.append(s);
+    const done = v => { s.remove(); res(v); };
+    s.addEventListener('click', e => { const p = e.target.closest('.med-pick'); if (p) return done(p.dataset.c); if (e.target.closest('[data-cq]') || e.target === s) done(null); });
+    s.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } });
+    setTimeout(() => { const b = s.querySelector('.med-pick.on'); b && b.focus(); }, 60);
+  });
+}
+async function courseAsk() {
+  const c = await courseDlg('這次是哪一種課？');
+  if (!c) return false;
+  R.course = c; S.settings.courseLast = c; save(); renderStage(); renderItems();
+  return true;
+}
+Object.assign(ACT, {
+  relaxT: () => { const it = selItem(); if (!it) return; if (isRelax(it)) delete it.relax; else { it.relax = true; relaxDefaults(it); } markDirty(); renderEditList(); renderEditForm(); },
+  courseChange: async () => {
+    const c = await courseDlg('改成哪一種課？', R.course); if (!c) return;
+    R.course = c; S.settings.courseLast = c; save(); renderItems(); toast(`改成${courseName(c)}：大休息 ${courseMin(c)} 分鐘`);
+  },
+});
 
 /* ================= boot ================= */
 (async () => {
