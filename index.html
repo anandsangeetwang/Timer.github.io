@@ -1101,6 +1101,9 @@ span.tag{cursor:default}
 .relax-l small{display:block;color:var(--ink-soft);font-size:12px;font-weight:400}
 .relax-l span{display:flex;flex-direction:column}
 .relax-r{display:flex;justify-content:space-between;padding:4px 2px;font-size:15px}
+.lk-info{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;background:#eef4ff;border-radius:10px;padding:8px 10px;margin:0 0 8px;font-size:14px}
+.lk-info span{flex:1 1 200px}
+.lk-badge{margin-left:4px;font-size:12px}
 </style></head><body>
 <div class="app" id="app"></div>
 <div class="flash" id="flash"></div>
@@ -1266,7 +1269,7 @@ let DEV = 'dev';
 let saveT = 0;
 const save = () => { clearTimeout(saveT); saveT = setTimeout(() => Store.set('state', S), 250); };
 /* every user-made change goes through touch / tomb so sync knows what is newer */
-function touch(rec) { if (rec) { rec.u = Date.now(); rec.d = DEV; } S.sync.changedAt = Date.now(); Sync.schedule(); }
+function touch(rec) { if (rec) { rec.u = Date.now(); rec.d = DEV; if (rec.lk && S.timers[rec.id] === rec) lkSync(rec); } S.sync.changedAt = Date.now(); Sync.schedule(); }
 function touchPrefs() { S.settingsU = Date.now(); S.sync.changedAt = Date.now(); Sync.schedule(); }
 function tomb(kind, id) { S.deleted[kind + ':' + id] = Date.now(); S.sync.changedAt = Date.now(); Sync.schedule(); }
 const curTimer = () => (QT && QT.timer) || (S && S.timers[S.currentTimerId]) || null; // QT = 臨時計時器 (stage.js)
@@ -1771,7 +1774,7 @@ function renderGroups() {
       body = `<div class="tlist">${g.timerIds.map(id => `<div class="trow" data-del="timer" data-key="${id}" role="checkbox" aria-checked="${SEL.keys.has(id)}" tabindex="0">${ck(SEL.keys.has(id))}<span class="tx" data-fit="2">${esc(S.timers[id].name)}</span></div>`).join('')}</div>`;
     } else {
       const pill = t
-        ? `<div class="timer-pill ${tid === S.currentTimerId && !QT ? 'current' : ''} ${PEEK && PEEK.tid === tid ? 'peeking' : ''}" role="button" tabindex="0" data-act="pickTimer" data-g="${gi}" data-del="timer" data-key="${tid}" data-ctx="${g.id}"><span class="tx" data-fit="2">${esc(t.name)}</span><span class="pos num">${g.cur + 1} / ${n}${revBadge(t)}</span><button class="pcopy" data-act="clipTimer" data-id="${tid}" data-g="${g.id}" title="複製這個模組（之後到群組按「貼上」）" aria-label="複製 ${esc(t.name)}">${IC_COPY}</button><button class="pencil" data-act="editTimer" data-id="${tid}" aria-label="編輯 ${esc(t.name)}">${I.pencil}</button></div>`
+        ? `<div class="timer-pill ${tid === S.currentTimerId && !QT ? 'current' : ''} ${PEEK && PEEK.tid === tid ? 'peeking' : ''}" role="button" tabindex="0" data-act="pickTimer" data-g="${gi}" data-del="timer" data-key="${tid}" data-ctx="${g.id}"><span class="tx" data-fit="2">${esc(t.name)}</span><span class="pos num">${g.cur + 1} / ${n}${revBadge(t)}${lkBadge(t)}</span><button class="pcopy" data-act="clipTimer" data-id="${tid}" data-g="${g.id}" title="複製這個模組（之後到群組按「貼上」）" aria-label="複製 ${esc(t.name)}">${IC_COPY}</button><button class="pencil" data-act="editTimer" data-id="${tid}" aria-label="編輯 ${esc(t.name)}">${I.pencil}</button></div>`
         : `<div class="timer-pill" role="button" tabindex="0" data-act="addTimer" data-g="${gi}">＋ 新增計時器</div>`;
       body = `<div class="carousel"><button class="side" data-act="gprev" data-g="${gi}" aria-label="上一個計時器" ${n < 2 ? 'disabled' : ''}>${I.chevL}</button>${pill}<button class="side" data-act="gnext" data-g="${gi}" aria-label="下一個計時器" ${n < 2 ? 'disabled' : ''}>${I.chevR}</button></div>`;
     }
@@ -2236,10 +2239,10 @@ function commitEdit() {
   if (E.isNew && !S.groups.length) { const ng = { id: uid(), name: '我的群組', timerIds: [], cur: 0 }; S.groups.push(ng); touch(ng); }
   if (E.isNew) { const g = S.groups[E.g] || S.groups[0]; d.g = g.id; g.timerIds.push(d.id); g.cur = g.timerIds.length - 1; touch(g); }
   { const cur = S.timers[d.id]; if (cur && cur.log) d.log = clone(cur.log); } // logs are not edited here: keep the latest
-  touch(d); S.timers[d.id] = clone(d);
+  touch(d); S.timers[d.id] = clone(d); lkSync(S.timers[d.id]);
   if (E.isNew) { S.currentTimerId = d.id; resetRun(); E.isNew = false; }
   if (d.id === S.currentTimerId) { if (R.idx >= d.items.length) resetRun(); }
-  E.dirty = false; resetTempLayout(); DH.map.clear(); save(); toast('已儲存'); return true;
+  E.dirty = false; resetTempLayout(); DH.map.clear(); save(); { const n = lkSiblings(S.timers[d.id]).length; toast(n ? `已儲存（連動的 ${n} 個也一起更新）` : '已儲存'); } return true;
 }
 function initDrag() {
   let dr = null;
@@ -2760,7 +2763,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.31';
+const APP_VER = '3.32';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -4073,11 +4076,24 @@ function clipTimers(ids, fromGid) {
   exitSelect(); renderGroups();
   toast(list.length === 1 ? `已複製「${list[0].name}」，到要放的群組按「貼上」（或 ${MOD} + V）` : `已複製 ${list.length} 個模組，到要放的群組按「貼上」`, null, '', 5000);
 }
-function pasteTimers(gid) {
+async function pasteTimers(gid) {
   if (!CLIP || CLIP.kind !== 'timer') { toast('還沒有複製計時器模組'); return; }
   const g = S.groups.find(x => x.id === gid); if (!g) return;
   const same = g.id === CLIP.from;
-  const made = CLIP.list.map(src => cloneTimerTo(src, g, (same ? src.name + '（複製）' : src.name).slice(0, 30)));
+  let linked = false;
+  if (!same) {
+    const r = await dialog({ title: '要怎麼貼上？', body: '<b>連動複本</b>：同一個模組放在好幾個群組，之後改任何一個，其他群組的也會一起改（練習紀錄各自記）。<br><b>獨立複本</b>：複製一份新的，之後各改各的。', buttons: [{ label: '取消', value: 0 }, { label: '獨立複本', value: 'copy' }, { label: '連動複本', value: 'link', primary: true }] });
+    if (!r.value) return; linked = r.value === 'link';
+  }
+  const made = CLIP.list.map(src => {
+    const live = S.timers[src.id];
+    if (linked && live) {
+      if (!live.lk) { live.lk = uid(); lkBusy = true; try { touch(live); } finally { lkBusy = false; } }
+      const t = cloneTimerTo(live, g, live.name.slice(0, 30)); t.items = clone(live.items); t.lk = live.lk; lkBusy = true; try { touch(t); } finally { lkBusy = false; }
+      return t;
+    }
+    const t = cloneTimerTo(src, g, (same ? src.name + '（複製）' : src.name).slice(0, 30)); delete t.lk; return t;
+  });
   g.cur = g.timerIds.indexOf(made[0].id); save(); renderGroups();
   const first = made[0];
   toast(made.length === 1 ? `已貼上到「${g.name}」` : `已貼上 ${made.length} 個到「${g.name}」`, () => { if (S.timers[first.id]) { g.cur = g.timerIds.indexOf(first.id); selectTimer(first.id); } }, '前往', 6000);
@@ -5787,7 +5803,7 @@ function revLogHTML(t) {
   const logs = tLogs(t), cnt = new Map();
   for (const x of logs) cnt.set(x.type, (cnt.get(x.type) || 0) + 1);
   const recent = logs.slice(-5).reverse();
-  return `<div class="rv-row"><button type="button" class="rv-tg ${isRev(t) ? 'on' : ''}" data-act="rvToggle" aria-pressed="${isRev(t)}">${isRev(t) ? '✓ ' + RV_ON : '標記為' + RV_ON}</button><span class="hint">${isRev(t) ? '再按一次改回未審閱' : '目前：' + RV_OFF}</span></div>
+  return `${lkInfoHTML(t)}<div class="rv-row"><button type="button" class="rv-tg ${isRev(t) ? 'on' : ''}" data-act="rvToggle" aria-pressed="${isRev(t)}">${isRev(t) ? '✓ ' + RV_ON : '標記為' + RV_ON}</button><span class="hint">${isRev(t) ? '再按一次改回未審閱' : '目前：' + RV_OFF}</span></div>
   <div class="lg-sec"><div class="lg-head"><b>練習紀錄</b><span class="muted">共 ${logs.length} 次</span><button type="button" class="chip" data-act="logAdd">＋ 記錄</button></div>
     ${cnt.size ? `<div class="lg-cnt">${[...cnt].map(([k, n]) => `<span class="tag">${esc(logTypeName(k))}<small>${n}</small></span>`).join('')}</div>` : '<p class="hint">還沒有紀錄。整組練完會詢問是否記錄，也可以按「＋ 記錄」補記。</p>'}
     ${recent.length ? `<ul class="lg-list">${recent.map(x => `<li><span class="num">${fmtLogAt(x.at)}</span><span>${esc(logTypeName(x.type))}</span><button type="button" class="lg-x" data-act="logDel" data-t="${t.id}" data-l="${x.id}" aria-label="刪除這筆紀錄">✕</button></li>`).join('')}</ul>` : ''}
@@ -6775,6 +6791,46 @@ Object.assign(ACT, {
   courseChange: async () => {
     const c = await courseDlg('改成哪一種課？', R.course); if (!c) return;
     R.course = c; S.settings.courseLast = c; save(); renderItems(); toast(`改成${courseName(c)}：大休息 ${courseMin(c)} 分鐘`);
+  },
+});
+
+/* ================= v3.32 連動複本（timer.lk）：同一個模組放在好幾個群組，改一個其他跟著改 ================= */
+const LK_KEEP = new Set(['id', 'g', 'u', 'd', 'log', 'lk', 'cur']);
+let lkBusy = false;
+const lkSiblings = t => t && t.lk ? Object.values(S.timers).filter(x => x.lk === t.lk && x.id !== t.id) : [];
+function lkSync(t) {
+  if (lkBusy || !t || !t.lk) return;
+  const sib = lkSiblings(t); if (!sib.length) return;
+  lkBusy = true;
+  try {
+    for (const x of sib) {
+      for (const k of Object.keys(x)) if (!LK_KEEP.has(k) && !(k in t)) delete x[k];
+      for (const [k, v] of Object.entries(t)) if (!LK_KEEP.has(k)) x[k] = clone(v);
+      touch(x);
+    }
+  } finally { lkBusy = false; }
+}
+function lkGroupsOf(t) {
+  return [t, ...lkSiblings(t)].map(x => S.groups.find(g => g.timerIds.includes(x.id))).filter(Boolean);
+}
+function lkInfoHTML(t) {
+  if (!t || !lkSiblings(t).length) return '';
+  const here = S.groups.find(g => g.timerIds.includes(t.id));
+  const others = lkGroupsOf(t).filter(g => g !== here);
+  return `<div class="lk-info">🔗 <span>連動複本：也在 ${others.map(g => `「${esc(g.name)}」`).join('、')}。改這裡的內容（名稱、說明、計時器、審閱記號），其他群組的也會一起改；練習紀錄各自記。</span><button type="button" class="chip" data-act="lkUnlink" data-id="${t.id}">解除連動</button></div>`;
+}
+const lkBadge = t => t && t.lk && lkSiblings(t).length ? '<span class="lk-badge" title="連動複本：在好幾個群組裡，改一個其他跟著改">🔗</span>' : '';
+Object.assign(ACT, {
+  lkUnlink: async a => {
+    const t = S.timers[a.dataset.id]; if (!t) return;
+    const r = await dialog({ title: '解除連動？', body: `「${esc(t.name)}」之後改內容時，不會再同步到其他群組的同名模組（其他群組的還是彼此連動）。`, buttons: [{ label: '取消', value: 0 }, { label: '解除連動', value: 1, primary: true }] });
+    if (!r.value) return;
+    const sib = lkSiblings(t);
+    delete t.lk; lkBusy = true; try { touch(t); } finally { lkBusy = false; }
+    if (sib.length === 1) { delete sib[0].lk; lkBusy = true; try { touch(sib[0]); } finally { lkBusy = false; } }
+    if (E.draft && E.draft.id === t.id) delete E.draft.lk;
+    save(); renderGroups(); if (typeof renderNote === 'function') { renderNote(); placePanel(); } if (page === 'edit') renderEdit();
+    toast('已解除連動');
   },
 });
 
