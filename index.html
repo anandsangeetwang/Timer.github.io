@@ -1104,6 +1104,10 @@ span.tag{cursor:default}
 .lk-info{display:flex;align-items:flex-start;gap:6px;flex-wrap:wrap;background:#eef4ff;border-radius:10px;padding:8px 10px;margin:0 0 8px;font-size:14px}
 .lk-info span{flex:1 1 200px}
 .lk-badge{margin-left:4px;font-size:12px}
+.lk-info.off{background:var(--panel-2)}
+.lk-info .chip+.chip{margin-left:4px}
+.lk-pick .q-list{max-height:50vh;overflow:auto;margin-top:8px}
+.lk-pick input{width:100%}
 </style></head><body>
 <div class="app" id="app"></div>
 <div class="flash" id="flash"></div>
@@ -2763,7 +2767,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.32';
+const APP_VER = '3.33';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -3654,9 +3658,9 @@ const normTxt = s => String(s || '').normalize('NFKC').toLowerCase();
 const terms = q => normTxt(q).split(/\s+/).filter(Boolean);
 // "#暖身" terms search module tags; everything else searches names (and descriptions when chosen)
 function splitQ(q) {
-  const tt = [], xt = [];
-  for (const w of terms(q)) { if (/^[#＃]/.test(w)) { const k = w.replace(/^[#＃]+/, ''); if (k) tt.push(k); } else xt.push(w); }
-  return { tt, xt };
+  const tt = [], xt = [], tm = [];
+  for (const w of terms(q)) { if (/^[#＃]/.test(w)) { const k = w.replace(/^[#＃]+/, ''); if (k) tt.push(k); } else { const r = timeTerm(w); if (r) tm.push(r); else xt.push(w); } }
+  return { tt, xt, tm };
 }
 const tagHit = (t, tt) => {
   if (!tt.length) return true;
@@ -3685,23 +3689,25 @@ function snippet(text, ts) {
   return (a > 0 ? '…' : '') + src.slice(a, a + 48) + (a + 48 < src.length ? '…' : '');
 }
 function runSearch(q, scope, withDesc) {
-  const { tt, xt: ts } = splitQ(q); if (!tt.length && !ts.length) return [];
+  const { tt, xt: ts, tm } = splitQ(q); if (!tt.length && !ts.length && !tm.length) return [];
   const out = [];
-  if ((scope === 'all' || scope === 'group') && !tt.length)
+  if ((scope === 'all' || scope === 'group') && !tt.length && !tm.length)
     for (const g of S.groups) if (hit(g.name, ts)) out.push({ kind: 'group', g, html: mark(g.name, ts), sub: `${g.timerIds.length} 個計時器模組` });
   if (scope === 'all' || scope === 'timer')
     for (const g of S.groups) for (const id of g.timerIds) {
       const t = S.timers[id]; if (!t || !tagHit(t, tt)) continue;
+      if (tm.length && !timeOK([modSec(t).s], tm)) continue;
       const note = t.note || '', inName = hit(t.name, ts), inNote = !inName && withDesc && note && hit(note, ts);
-      if (inName || inNote) out.push({ kind: 'timer', g, t, html: mark(t.name, ts), sub: `${g.name} · ${t.items.length} 個計時器`, tags: tagsHTML(t, tt), desc: inNote && ts.length ? mark(snippet(note, ts), ts) : '' });
+      if (inName || inNote) out.push({ kind: 'timer', g, t, html: mark(t.name, ts) + lkBadge(t), sub: `${g.name} · ${t.items.length} 個計時器 · ${modTimeTxt(t)}`, tags: tagsHTML(t, tt), desc: inNote && ts.length ? mark(snippet(note, ts), ts) : '' });
     }
   // items: a tag-only search lists the items of tagged modules only when the scope is 計時器
-  if (scope === 'item' || (scope === 'all' && ts.length))
+  if (scope === 'item' || (scope === 'all' && (ts.length || tm.length)))
     for (const g of S.groups) for (const id of g.timerIds) {
       const t = S.timers[id]; if (!t || !tagHit(t, tt)) continue;
       t.items.forEach((it, i) => {
+        if (tm.length && !timeOK(itemTimes(it), tm)) return;
         const inTitle = hit(it.title, ts), d = withDesc && ts.length ? plain(it) : '', inDesc = !inTitle && d && hit(d, ts);
-        if (inTitle || inDesc) out.push({ kind: 'item', g, t, i, html: `${i + 1}.${mark(it.title || '未命名', ts)}`, sub: `${g.name} › ${t.name}`, desc: inDesc ? mark(snippet(d, ts), ts) : '' });
+        if (inTitle || inDesc) out.push({ kind: 'item', g, t, i, html: `${i + 1}.${mark(it.title || '未命名', ts)}`, sub: `${g.name} › ${t.name} · ${itemTimeTxt(it)}`, desc: inDesc ? mark(snippet(d, ts), ts) : '' });
       });
     }
   return out;
@@ -3716,7 +3722,7 @@ function openSearch(q0) {
   const scope = S.settings.searchScope || 'all', withDesc = S.settings.searchDesc !== false;
   const sc = document.createElement('div'); sc.className = 'scrim search-scrim';
   sc.innerHTML = `<div class="dialog search" role="dialog" aria-modal="true" aria-label="搜尋">
-    <div class="q-row"><span class="q-ic" aria-hidden="true">${I.search}</span><input id="qInput" type="search" placeholder="輸入名稱或 #標籤，空格分開＝同時包含" autocomplete="off" aria-label="搜尋文字"><button type="button" class="chip" data-q="close">關閉</button></div>
+    <div class="q-row"><span class="q-ic" aria-hidden="true">${I.search}</span><input id="qInput" type="search" placeholder="名稱、#標籤或時間（10分、5-15分、>30分、1:30），空格分開＝同時符合" autocomplete="off" aria-label="搜尋文字"><button type="button" class="chip" data-q="close">關閉</button></div>
     <div class="q-scopes" role="radiogroup" aria-label="搜尋範圍">${SCOPES.map(([k, n]) => `<button type="button" role="radio" class="q-scope" data-scope="${k}" aria-checked="${k === scope}">${n}</button>`).join('')}
       <label class="q-desc"><input type="checkbox" id="qDesc" ${withDesc ? 'checked' : ''}> 也搜尋說明文字</label></div>
     <div class="q-tagbar" id="qTags"></div>
@@ -6814,10 +6820,11 @@ function lkGroupsOf(t) {
   return [t, ...lkSiblings(t)].map(x => S.groups.find(g => g.timerIds.includes(x.id))).filter(Boolean);
 }
 function lkInfoHTML(t) {
-  if (!t || !lkSiblings(t).length) return '';
+  if (!t) return '';
+  if (!lkSiblings(t).length) return `<div class="lk-info off">🔗 <span>想讓這個模組和其他群組裡的模組改一次就一起更新？</span><button type="button" class="chip" data-act="lkLink" data-id="${t.id}">與其他模組連動</button></div>`;
   const here = S.groups.find(g => g.timerIds.includes(t.id));
   const others = lkGroupsOf(t).filter(g => g !== here);
-  return `<div class="lk-info">🔗 <span>連動複本：也在 ${others.map(g => `「${esc(g.name)}」`).join('、')}。改這裡的內容（名稱、說明、計時器、審閱記號），其他群組的也會一起改；練習紀錄各自記。</span><button type="button" class="chip" data-act="lkUnlink" data-id="${t.id}">解除連動</button></div>`;
+  return `<div class="lk-info">🔗 <span>連動複本：也在 ${others.map(g => `「${esc(g.name)}」`).join('、')}。改這裡的內容（名稱、說明、計時器、審閱記號），其他群組的也會一起改；練習紀錄各自記。</span><button type="button" class="chip" data-act="lkLink" data-id="${t.id}">再連動一個</button><button type="button" class="chip" data-act="lkUnlink" data-id="${t.id}">解除連動</button></div>`;
 }
 const lkBadge = t => t && t.lk && lkSiblings(t).length ? '<span class="lk-badge" title="連動複本：在好幾個群組裡，改一個其他跟著改">🔗</span>' : '';
 Object.assign(ACT, {
@@ -6833,6 +6840,88 @@ Object.assign(ACT, {
     toast('已解除連動');
   },
 });
+
+/* ================= v3.33 連動到現有模組、用時間搜尋、搜尋結果顯示時間 ================= */
+function itemSec(it) { // seconds of the main part; null for count mode
+  if (!it) return null;
+  if (it.mode !== 'down') return null;
+  if (it.relax) return courseMin('reg') * 60;
+  return it.sec * repN(it);
+}
+function itemTimes(it) { // every length this item can run (冥想／大休息 have several)
+  if (!it || it.mode !== 'down') return [];
+  if (it.relax) return COURSES.map(c => c[2] * 60);
+  if (isMed(it)) return medOpts(it).map(m => m * 60);
+  return [it.sec * repN(it)];
+}
+function itemTimeTxt(it) {
+  if (!it) return '';
+  if (it.mode === 'up') return `${it.count} 次`;
+  if (it.relax) return `大休息 ${COURSES.map(c => c[2]).join('／')} 分`;
+  if (isMed(it)) return `冥想 ${medOpts(it).join('／')} 分`;
+  return repN(it) > 1 ? `${fmtMS(it.sec)}×${repN(it)}` : fmtMS(it.sec);
+}
+function modSec(t) { // whole module at ratio 1, with 講解 and 休息; count-mode items not included
+  let s = 0, cnt = 0;
+  (t.items || []).forEach((it, i) => { const m = itemSec(it); if (m == null) cnt++; else s += m; s += (+it.prep || 0) + (i < t.items.length - 1 ? (+it.rest || 0) : 0); });
+  return { s, cnt };
+}
+function modTimeTxt(t) { const { s, cnt } = modSec(t); return `共 ${s >= 3600 ? fmt(s) : fmtMS(s)}${cnt ? `＋${cnt} 個次數計時` : ''}`; }
+/* time terms: 10分 10分鐘 90秒 1小時 1:30 5-15分 >30分 <=20分 */
+const T_UNIT = { '秒': 1, 's': 1, 'sec': 1, '分': 60, '分鐘': 60, 'm': 60, 'min': 60, '小時': 3600, '時': 3600, 'h': 3600 };
+function timeTerm(w) {
+  let m = w.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/);
+  if (m) { const v = m[3] != null ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[1]) * 60 + (+m[2]); return { lo: v - 0.5, hi: v + 0.5, txt: w }; }
+  const U = '(秒|sec|s|分鐘|分|min|m|小時|時|h)';
+  m = w.match(new RegExp(`^(\\d+(?:\\.\\d+)?)[-~～到](\\d+(?:\\.\\d+)?)${U}$`));
+  if (m) { const u = T_UNIT[m[3]]; return { lo: (+m[1]) * u - 0.5, hi: (+m[2]) * u + 0.5, txt: w }; }
+  m = w.match(new RegExp(`^(<=|>=|<|>|≤|≥)(\\d+(?:\\.\\d+)?)${U}$`));
+  if (m) { const v = (+m[2]) * T_UNIT[m[3]], op = m[1]; return /^(<|≤)/.test(op) ? { lo: -1, hi: op === '<' ? v - 0.5 : v + 0.5, txt: w } : { lo: op === '>' ? v + 0.5 : v - 0.5, hi: 1e9, txt: w }; }
+  m = w.match(new RegExp(`^(\\d+(?:\\.\\d+)?)${U}$`));
+  if (m) { const u = T_UNIT[m[2]], v = (+m[1]) * u, tol = u >= 60 ? 30 : 0.5; return { lo: v - tol, hi: v + tol, txt: w }; }
+  return null;
+}
+const timeOK = (secs, tm) => tm.every(r => secs.some(s => s >= r.lo && s <= r.hi));
+/* ---------- 連動到現有模組 ---------- */
+function lkPickDlg(t) {
+  return new Promise(res => {
+    const s = document.createElement('div'); s.className = 'scrim';
+    s.innerHTML = `<div class="dialog lk-pick" role="dialog" aria-modal="true" aria-label="與其他模組連動"><h3>要和哪個模組連動？</h3><div class="body">
+      <input id="lkQ" type="search" placeholder="搜尋模組名稱或群組" autocomplete="off" aria-label="搜尋模組"><ul class="q-list" id="lkL"></ul></div>
+      <div class="btns"><button type="button" data-lq="0">取消</button></div></div>`;
+    document.body.append(s);
+    const done = v => { s.remove(); res(v); };
+    const draw = () => {
+      const ts = terms($('#lkQ').value), rows = [];
+      for (const g of S.groups) for (const id of g.timerIds) {
+        const x = S.timers[id]; if (!x || x.id === t.id || (t.lk && x.lk === t.lk)) continue;
+        if (ts.length && !hit(x.name + ' ' + g.name, ts)) continue;
+        rows.push(`<li class="q-item" data-id="${x.id}"><span class="q-main"><span class="q-name">${mark(x.name, ts)}${lkBadge(x)}</span><span class="q-sub">${esc(g.name)} · ${x.items.length} 個計時器 · ${modTimeTxt(x)}</span></span></li>`);
+      }
+      $('#lkL').innerHTML = rows.slice(0, 200).join('') || '<li class="empty">沒有符合的模組</li>';
+    };
+    s.addEventListener('input', draw);
+    s.addEventListener('click', e => { const li = e.target.closest('.q-item[data-id]'); if (li) return done(S.timers[li.dataset.id]); if (e.target.closest('[data-lq]') || e.target === s) done(null); });
+    s.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } });
+    draw(); setTimeout(() => $('#lkQ').focus(), 60);
+  });
+}
+async function lkLinkExisting(t) {
+  if (page === 'edit' && E.dirty) { toast('請先儲存編輯中的內容'); return; }
+  const o = await lkPickDlg(t); if (!o) return;
+  const ga = S.groups.find(g => g.timerIds.includes(t.id)), gb = S.groups.find(g => g.timerIds.includes(o.id));
+  const r = await dialog({ title: '要以哪一邊的內容為準？', body: `連動後兩邊的內容（名稱、說明、計時器、審閱記號）會變成一樣，另一邊原本的內容會被取代；練習紀錄各自保留。<br><br>A：「${esc(t.name)}」（${esc(ga ? ga.name : '')}，${t.items.length} 個計時器，${modTimeTxt(t)}）<br>B：「${esc(o.name)}」（${esc(gb ? gb.name : '')}，${o.items.length} 個計時器，${modTimeTxt(o)}）`,
+    buttons: [{ label: '取消', value: 0 }, { label: '以 B 為準', value: 'b' }, { label: '以 A 為準', value: 'a', primary: true }] });
+  if (!r.value) return;
+  const win = r.value === 'a' ? t : o;
+  const old = new Set([t.lk, o.lk].filter(Boolean)), lk = win.lk || t.lk || o.lk || uid();
+  lkBusy = true;
+  try { for (const x of Object.values(S.timers)) if (x === t || x === o || (x.lk && old.has(x.lk))) { x.lk = lk; touch(x); } } finally { lkBusy = false; }
+  lkSync(win); save(); renderGroups(); if (typeof renderNote === 'function') { renderNote(); placePanel(); }
+  if (S.currentTimerId && S.timers[S.currentTimerId] && S.timers[S.currentTimerId].lk === lk) { resetRun(); renderMain(); }
+  toast(`已連動：${lkSiblings(win).length + 1} 個模組`);
+}
+Object.assign(ACT, { lkLink: a => { const t = S.timers[a.dataset.id]; if (t) lkLinkExisting(t); } });
 
 /* ================= boot ================= */
 (async () => {
