@@ -1108,6 +1108,7 @@ span.tag{cursor:default}
 .lk-info .chip+.chip{margin-left:4px}
 .lk-pick .q-list{max-height:50vh;overflow:auto;margin-top:8px}
 .lk-pick input{width:100%}
+#groupList{overflow-anchor:none}
 </style></head><body>
 <div class="app" id="app"></div>
 <div class="flash" id="flash"></div>
@@ -1765,6 +1766,7 @@ function renderMain() {
 }
 const ck = on => `<span class="ck ${on ? 'on' : ''}" aria-hidden="true"></span>`;
 function renderGroups() {
+  G_ANC = groupAnchor();
   closeTray(true);
   setTimeout(() => fitAll($('#groupList')), 0);
   $('#sortBar').hidden = !SORT; $('#groups').classList.toggle('sorting-mode', SORT);
@@ -1785,6 +1787,7 @@ function renderGroups() {
     const gSel = selG && SEL.keys.has(g.id);
     return `<div class="group ${gSel ? 'picked' : ''}" data-del="group" data-key="${g.id}" ${selG ? `role="checkbox" aria-checked="${gSel}" tabindex="0"` : ''}>${selG ? ck(gSel) : ''}<div class="group-top"><button class="group-name" data-act="renameGroup" data-g="${gi}" title="點一下改名稱"><span class="tx" data-fit="2">${esc(g.name)}</span></button><button class="plus" data-act="addTimer" data-g="${gi}" aria-label="在 ${esc(g.name)} 新增計時器">${I.plus}</button>${pasteChip(g)}</div>${body}</div>`;
   }).join('') + (S.groups.length ? '' : '<div class="placeholder" style="color:var(--ink-soft)">還沒有群組，按下方「新增群組」開始</div>');
+  keepGroupAnchor();
 }
 function renderItems() {
   setTimeout(() => fitAll($('#itemList')), 0);
@@ -2042,10 +2045,35 @@ function fitTitle() {
   if (el.scrollWidth > el.clientWidth + 1) el.classList.add('wrap');
 }
 let fitRaf = 0;
+// v3.34: queue every root (the group list and the item list re-render together; cancelling one left the other unfitted and taller)
+const fitRoots = new Set();
 function fitAll(root) {
+  fitRoots.add(root || document);
   cancelAnimationFrame(fitRaf);
-  fitRaf = requestAnimationFrame(() => { (root || document).querySelectorAll('.tx[data-fit]').forEach(fitOne); if (!root) fitTitle(); });
+  fitRaf = requestAnimationFrame(() => {
+    const rs = [...fitRoots]; fitRoots.clear();
+    const all = rs.includes(document);
+    (all ? [document] : rs).forEach(r => { if (r) r.querySelectorAll('.tx[data-fit]').forEach(fitOne); });
+    if (all) fitTitle();
+    keepGroupAnchor();
+  });
 }
+/* keep the group the user just touched (or the first visible one) at the same place on screen when the list re-renders */
+let G_ANC = null, G_TOUCH = null;
+function groupAnchor() {
+  const L = $('#groupList'); if (!L) return null; const lr = L.getBoundingClientRect();
+  let el = G_TOUCH && performance.now() - G_TOUCH.t < 3000 ? L.querySelector(`.group[data-key="${G_TOUCH.key}"]`) : null;
+  if (el) { const r = el.getBoundingClientRect(); if (r.bottom < lr.top || r.top > lr.bottom) el = null; }
+  if (!el) el = [...L.querySelectorAll('.group')].find(g => g.getBoundingClientRect().bottom > lr.top + 1);
+  return el ? { key: el.dataset.key, off: el.getBoundingClientRect().top - lr.top } : null;
+}
+function keepGroupAnchor() {
+  const a = G_ANC, L = $('#groupList'); if (!a || !L) return;
+  const el = L.querySelector(`.group[data-key="${a.key}"]`); if (!el) return;
+  const d = el.getBoundingClientRect().top - L.getBoundingClientRect().top - a.off;
+  if (Math.abs(d) >= 1) L.scrollTop += d;
+}
+document.addEventListener('pointerdown', e => { const g = e.target.closest && e.target.closest('#groupList .group'); if (g) G_TOUCH = { key: g.dataset.key, t: performance.now() }; }, true);
 addEventListener('resize', () => fitAll());
 /* long press (touch or mouse) shows the full text in a bubble */
 function initFullText() {
@@ -2767,7 +2795,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.33';
+const APP_VER = '3.34';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
