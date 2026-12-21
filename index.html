@@ -1109,6 +1109,35 @@ span.tag{cursor:default}
 .lk-pick .q-list{max-height:50vh;overflow:auto;margin-top:8px}
 .lk-pick input{width:100%}
 #groupList{overflow-anchor:none}
+
+/* v3.35 學生分享 */
+#pEdit.shlock .edit-head .note-btn,#pEdit.shlock .edit-list .add-item,#pEdit.shlock [data-drag],#pEdit.shlock .lay-wrap,#pEdit.shlock #eImg,#pEdit.shlock .e-split,#pEdit.shlock .rt-bar,#pEdit.shlock .rt-tbl,
+#pEdit.shlock .form-box > :not(.sound-h):not(.slot):not(.edit-sub),#pEdit.shlock .shl,#pEdit.shlock .lk-info{pointer-events:none;opacity:.45}
+#pEdit.shlock #eHint{color:var(--ink);font-weight:700}
+#eDesc [data-nostu]{text-decoration:underline dashed #c55;text-underline-offset:3px}
+.sh-ta{width:100%;min-height:110px;font:14px/1.5 var(--font);border:1px solid #c9ced6;border-radius:10px;padding:8px;margin:8px 0;resize:vertical}
+.sh-code{font:800 28px/1.4 ui-monospace,monospace;letter-spacing:.12em;text-align:center;margin:10px 0;user-select:all}
+.sh-lbl{display:flex;flex-direction:column;gap:4px;margin:8px 0;font-size:14px}
+.sh-g{margin:8px 0 12px}.sh-gn{font-weight:800;font-size:14px;color:var(--ink-soft);margin:6px 0 2px}
+.sh-t{display:flex;align-items:center;gap:8px}.sh-t .mode-opt{flex:1;min-width:0}.sh-t .chip{flex:none}
+.sh-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid rgba(0,0,0,.08)}
+.sh-row > span:first-child{flex:1;min-width:160px}.sh-row small{display:block;font-size:12px;color:var(--ink-soft)}
+.sh-btns{display:flex;gap:6px;flex-wrap:wrap}.chip.pri{background:var(--pink);font-weight:800}
+.she-scrim{align-items:stretch}
+.dialog.she{width:min(1100px,96vw);max-width:none;max-height:94vh;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+.she-head{display:flex;align-items:center;gap:10px}.she-head h3{flex:1;margin:0}
+.she-nav{display:flex;align-items:center;gap:8px}.she-pick{flex:1;min-width:0;font-size:15px;padding:6px;border-radius:8px}
+.she-body{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:14px;overflow:auto}
+@media (max-width:700px){.she-body{grid-template-columns:1fr}}
+.she-col{min-width:0;display:flex;flex-direction:column;gap:8px}.she-h{font-size:13px;color:var(--ink-soft)}
+.she-imgw{display:flex;justify-content:center}
+.she-img{position:relative;display:inline-block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair;max-width:100%}
+.she-img img{display:block;max-width:100%;max-height:60vh;pointer-events:none}
+.she-m{position:absolute;background:rgba(40,44,52,.55);outline:2px solid #d64545}
+.she-m.live{background:rgba(214,69,69,.25)}
+.she-m button{position:absolute;right:-10px;top:-10px;width:24px;height:24px;border-radius:50%;background:#d64545;color:#fff;font-size:13px;line-height:24px;padding:0}
+.she-desc{border:1px solid #d6dae0;border-radius:10px;padding:10px;min-height:120px;overflow:auto;-webkit-user-select:text;user-select:text;background:#fff}
+.she-desc [data-nostu]{background:#f6d5d5;color:#a33;text-decoration:line-through}
 </style></head><body>
 <div class="app" id="app"></div>
 <div class="flash" id="flash"></div>
@@ -2124,8 +2153,9 @@ function cleanHTML(html) {
       if (weight && /^(bold|[5-9]00)$/.test(weight)) keep.fontWeight = weight;
       const href = ch.tagName === 'A' ? safeHref(ch.getAttribute('href')) : '';
       if (ch.tagName === 'A' && !href) { walk(ch); ch.replaceWith(...ch.childNodes); continue; }
+      const nostu = ch.tagName === 'SPAN' && ch.hasAttribute('data-nostu'); // v3.35 不給學生的文字
       for (const a of [...ch.attributes]) ch.removeAttribute(a.name);
-      Object.assign(ch.style, keep);
+      Object.assign(ch.style, keep); if (nostu) ch.setAttribute('data-nostu', '');
       if (href) ch.setAttribute('href', href);
       walk(ch);
     }
@@ -2191,7 +2221,8 @@ const selItem = () => E.draft.items[E.sel];
 function renderEdit() {
   $('#pEdit').classList.toggle('detail', !!E.detail);
   $('#eName').value = E.draft.name; updNoteBtn(); updRevBtn(); updPasteBtn();
-  $('#eHint').textContent = matchMedia('(pointer:coarse)').matches ? '往左滑可以複製或刪除計時器' : `按右鍵（或按住 ${S.settings.longPress} 秒）可以複製、刪除或多選；${MOD} + C 複製、${MOD} + V 貼上`;
+  const lock = !!(S.timers[E.draft.id] && isSh(S.timers[E.draft.id])); $('#pEdit').classList.toggle('shlock', lock); $('#eName').readOnly = lock;
+  $('#eHint').textContent = lock ? `${S.timers[E.draft.id].sh.by} 老師分享的模組：只能更換音效（起始、過程、結束、全域），按「儲存」後生效` : matchMedia('(pointer:coarse)').matches ? '往左滑可以複製或刪除計時器' : `按右鍵（或按住 ${S.settings.longPress} 秒）可以複製、刪除或多選；${MOD} + C 複製、${MOD} + V 貼上`;
   renderEditList(); renderEditForm(); renderEditMedia();
 }
 function renderEditList() {
@@ -2232,12 +2263,12 @@ function renderEditForm() {
   </div>
   <div class="srow"><label>全域</label>${sndPickBtn(E.draft.globalSound, 'data-act="sndPickG"', '全域音效')}</div>
   <div class="line"><span>不使用全域</span><button type="button" class="toggle" role="switch" aria-checked="${!!it.noGlobal}" data-act="noGlobal" aria-label="不使用全域"></button></div>
-  <div class="line"><span>不受時間比例影響</span><button type="button" class="toggle" role="switch" aria-checked="${!!it.noRatio}" data-act="noRatio" aria-label="不受時間比例影響" title="打開後，調整模組的時間比例時，這個計時器的時間與次數維持原樣"></button></div>`;
+  <div class="line shl"><span>不受時間比例影響</span><button type="button" class="toggle" role="switch" aria-checked="${!!it.noRatio}" data-act="noRatio" aria-label="不受時間比例影響" title="打開後，調整模組的時間比例時，這個計時器的時間與次數維持原樣"></button></div>`;
 }
 function renderEditMedia() {
   renderLayRow(); pvRefresh(); pasteModeBtn();
   const it = selItem(); const box = $('#eImg'); if (it) imgFitApply(box, Object.assign({}, it, { id: '__edit' }));
-  $('#eDesc').innerHTML = it ? (it.descHtml ? cleanHTML(it.descHtml) : esc(it.desc || '').replace(/\n/g, '<br>')) : ''; richEditPrep($('#eDesc')); dhInit();
+  $('#eDesc').innerHTML = it ? (it.descHtml ? cleanHTML(it.descHtml) : esc(it.desc || '').replace(/\n/g, '<br>')) : ''; richEditPrep($('#eDesc')); dhInit(); $('#eDesc').contentEditable = $('#pEdit').classList.contains('shlock') ? 'false' : 'true';
   const want = it && it.imageId; box.dataset.img = want || '';
   const actions = want ? `<div class="img-actions"><span class="chip" data-act="pickImg">編輯排版</span><span class="chip" data-act="imgRemove">移除</span></div>` : '';
   bodyEditRow();
@@ -2263,7 +2294,9 @@ function applySpin(f, d, typed) {
   markDirty(); renderEditForm();
 }
 function commitEdit() {
-  const d = E.draft; d.name = ($('#eName').value || '').trim();
+  let d = E.draft;
+  if (S.timers[d.id] && isSh(S.timers[d.id])) { E.draft = d = shOnlySounds(S.timers[d.id], d); $('#eName').value = d.name; } // v3.35 學生只能換音效
+  d.name = ($('#eName').value || '').trim();
   if (!d.name) { toast('請輸入計時器名稱'); $('#eName').focus(); return false; }
   if (!d.items.length) { toast('至少需要一個計時項目'); return false; }
   const bad = d.items.findIndex(it => (it.mode === 'down' && it.sec < 1) || (it.mode === 'up' && it.count < 1));
@@ -2326,12 +2359,13 @@ function renderSettings() {
     const on = sm && SEL.keys.has(s.id);
     return `<div class="snd-row ${SV.view === 'sound' && s.id === SV.sel && !sm ? 'sel' : ''}" data-del="sound" data-key="${s.id}" ${sm ? `role="checkbox" aria-checked="${on}" tabindex="0"` : ''}>${sm ? (s.kind === 'builtin' ? '<span class="ck dis" aria-hidden="true"></span>' : ck(on)) : `<span class="note-ic">${I.note}</span>`}<button class="item-pill" ${sm ? 'tabindex="-1"' : `data-act="selSound" data-id="${s.id}"`}><span class="tx" data-fit="mq">${i + 1}.${esc(s.name)}</span></button></div>`;
   }).join('');
-  $('#setNav').innerHTML = `<button data-act="addSound">${I.plus}<span>新增音效</span></button><button class="${SV.view === 'general' ? 'on' : ''}" data-act="setView" data-v="general">${I.slider}<span>一般設定</span></button><button class="${SV.view === 'log' ? 'on' : ''}" data-act="setView" data-v="log">${I.logcal}<span>練習紀錄</span></button><button class="${SV.view === 'backup' ? 'on' : ''}" data-act="setView" data-v="backup">${I.box}<span>備份與同步</span></button><button class="${SV.view === 'link' ? 'on' : ''}" data-act="setView" data-v="link">${RI.link}<span>多裝置同步</span></button><button data-act="keys">${I.keys}<span>快捷鍵</span></button>`;
+  $('#setNav').innerHTML = `<button data-act="addSound">${I.plus}<span>新增音效</span></button><button class="${SV.view === 'general' ? 'on' : ''}" data-act="setView" data-v="general">${I.slider}<span>一般設定</span></button><button class="${SV.view === 'log' ? 'on' : ''}" data-act="setView" data-v="log">${I.logcal}<span>練習紀錄</span></button><button class="${SV.view === 'backup' ? 'on' : ''}" data-act="setView" data-v="backup">${I.box}<span>備份與同步</span></button><button class="${SV.view === 'link' ? 'on' : ''}" data-act="setView" data-v="link">${RI.link}<span>多裝置同步</span></button><button class="${SV.view === 'share' ? 'on' : ''}" data-act="setView" data-v="share">${I.upload}<span>學生分享</span></button><button data-act="keys">${I.keys}<span>快捷鍵</span></button>`;
   const m = $('#setMain');
   if (SV.view === 'general') m.innerHTML = generalHTML();
   else if (SV.view === 'backup') { m.innerHTML = backupHTML(); storageInfo(); }
   else if (SV.view === 'log') { m.innerHTML = logHTML(); bindLogSettings(); }
   else if (SV.view === 'link') m.innerHTML = linkHTML();
+  else if (SV.view === 'share') m.innerHTML = shareHTML();
   else { m.innerHTML = soundHTML(); soundSize(sndById(SV.sel)); }
   updatePreviewUI();
 }
@@ -2470,9 +2504,10 @@ function localData() {
   return { groups: S.groups.map(({ cur, ...g }) => g), timers: S.timers, sounds: S.sounds, prefs, deleted: S.deleted,
     order: { ids: S.groups.map(g => g.id), u: S.orderU || 0, d: S.orderD || DEV } };
 }
-async function buildSnapshot(withMedia) {
+async function buildSnapshot(withMedia, keepShared) {
   const data = clone(localData()); const mediaTypes = {}; const media = {};
-  for (const id of referencedMedia(S)) {
+  if (!keepShared) stripShared(data); // v3.35 老師分享的模組不匯出
+  for (const id of referencedMedia({ timers: data.timers, sounds: data.sounds, settings: S.settings })) {
     const b = await Store.getMedia(id); if (!b) continue;
     mediaTypes[id] = b.type || '';
     if (withMedia) media[id] = await blobToDataURL(b);
@@ -2590,6 +2625,7 @@ async function importData(file) {
     if (sig[0] === 0x50 && sig[1] === 0x4b) { toast('正在讀取 ZIP 備份…'); const z = await zipToSnap(file); raw = z.raw; zipBlobs = z.blobs; } // full backup (ZIP)
     else raw = JSON.parse(await file.text());
   } catch { toast('這個檔案不是有效的備份檔'); return; }
+  if (raw && raw.app === 'yoga-timer' && raw.fmt === 'share1') return shImport(raw); // v3.35 老師的分享包
   const inc = normalizeSnap(raw);
   if (inc && zipBlobs) inc.blobs = zipBlobs;
   if (!inc) { toast('這個檔案不是瑜珈計時器的備份'); return; }
@@ -2761,8 +2797,10 @@ const Sync = {
         for (const id of referencedMedia(S)) if (!have.has(id) && media.has(id)) { const b = await ch.getMedia(id, remote.mediaTypes[id]); if (b) await Store.putMedia(id, b); }
       }
       // upload media first so other devices never see a reference without its file
-      for (const id of referencedMedia(S)) if (!media.has(id)) { const b = await Store.getMedia(id); if (b) await ch.putMedia(id, b); }
-      if (!remote || stable(localData()) !== stable(remote.data)) await ch.push(JSON.stringify(await buildSnapshot(false)));
+      // v3.35 老師分享的模組只經由同一個 Google 帳號的雲端同步，不寫進雲端資料夾
+      const keepSh = ch === GD, out = keepSh ? localData() : stripShared(clone(localData()));
+      for (const id of referencedMedia(keepSh ? S : { timers: out.timers, sounds: out.sounds, settings: S.settings })) if (!media.has(id)) { const b = await Store.getMedia(id); if (b) await ch.putMedia(id, b); }
+      if (!remote || stable(out) !== stable(remote.data)) await ch.push(JSON.stringify(await buildSnapshot(false, keepSh)));
       S.sync.lastSync = Date.now(); S.sync.lastBackup = S.sync.lastSync; save();
       this.setState('ok');
       if (stats && (stats.added || stats.changed || stats.removed)) { rerenderAll(); toast(`已從雲端同步：新增 ${stats.added}、更新 ${stats.changed}、刪除 ${stats.removed}`); }
@@ -2795,7 +2833,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.34';
+const APP_VER = '3.35';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -3988,7 +4026,7 @@ function cloneTimerTo(src, g, name) {
   return t;
 }
 async function copyTimers(ids, fromGid) {
-  ids = ids.filter(id => S.timers[id]); if (!ids.length) return;
+  ids = ids.filter(id => S.timers[id]); if (!ids.length || shBlocked(ids)) return;
   const one = ids.length === 1 ? S.timers[ids[0]] : null;
   if (!fromGid || !S.groups.some(g => g.id === fromGid)) fromGid = (S.groups.find(g => g.timerIds.includes(ids[0])) || {}).id;
   const html = (one ? `<label class="cp-name"><span>新名稱</span><input id="cpName" maxlength="30" value="${esc((one.name + '（複製）').slice(0, 30))}" autocomplete="off"></label>`
@@ -4104,6 +4142,7 @@ Object.assign(ACT, {
 /* ---------- clipboard: 複製 → 貼上 (v3.6) ---------- */
 let CLIP = null; // { kind:'timer', list:[timer snapshot], from: groupId } | { kind:'item', list:[item snapshot], from: timerId }
 function clipTimers(ids, fromGid) {
+  if (shBlocked(ids)) return;
   const list = ids.map(id => S.timers[id]).filter(Boolean).map(clone); if (!list.length) return;
   if (!fromGid) fromGid = (S.groups.find(g => g.timerIds.includes(list[0].id)) || {}).id;
   CLIP = { kind: 'timer', list, from: fromGid };
@@ -4133,7 +4172,7 @@ async function pasteTimers(gid) {
   toast(made.length === 1 ? `已貼上到「${g.name}」` : `已貼上 ${made.length} 個到「${g.name}」`, () => { if (S.timers[first.id]) { g.cur = g.timerIds.indexOf(first.id); selectTimer(first.id); } }, '前往', 6000);
 }
 function clipItems(ids) {
-  if (!E.draft) return;
+  if (!E.draft || shBlocked([E.draft.id])) return;
   const list = ids.map(id => E.draft.items.find(i => i.id === id)).filter(Boolean).map(clone); if (!list.length) return;
   CLIP = { kind: 'item', list, from: E.draft.id };
   exitSelect(); updPasteBtn();
@@ -6655,7 +6694,7 @@ function linkApply(st) {
 }
 /* ---------- send a 計時器模組 the other device doesn't have (with its pictures and sounds) ---------- */
 async function linkGive(m) {
-  const t = S.timers[m.tid]; if (!t) return;
+  const t = S.timers[m.tid]; if (!t || isSh(t)) return;
   const sids = new Set([t.globalSound]);
   t.items.forEach(it => ['start', 'during', 'end'].forEach(k => slotList(it, k).forEach(x => sids.add(x))));
   const sounds = S.sounds.filter(s => sids.has(s.id) && s.kind !== 'builtin');
@@ -6935,6 +6974,7 @@ function lkPickDlg(t) {
   });
 }
 async function lkLinkExisting(t) {
+  if (shBlocked([t.id])) return;
   if (page === 'edit' && E.dirty) { toast('請先儲存編輯中的內容'); return; }
   const o = await lkPickDlg(t); if (!o) return;
   const ga = S.groups.find(g => g.timerIds.includes(t.id)), gb = S.groups.find(g => g.timerIds.includes(o.id));
@@ -6951,6 +6991,520 @@ async function lkLinkExisting(t) {
 }
 Object.assign(ACT, { lkLink: a => { const t = S.timers[a.dataset.id]; if (t) lkLinkExisting(t); } });
 
+/* ================= v3.35 學生分享包・學生模式 =================
+   老師端（S.share，只存在這台裝置）：{ tid, name, reqs:[{e,n,t}], sent:[{e,n,at,fid,code,mods}], sel:[timerIds], note, music:{soundId:false} }
+   - 說明裡的 <span data-nostu> = 不給學生的文字（黑名單）；it.shMask = [{x,y,w,h}]（0~1）= 圖片上要遮掉的框
+   - 分享包 = AES-GCM 加密，金鑰由「開通碼 + 學生的 Google 帳號」導出；檔頭只放帳號的雜湊，匯入時要用那個 Google 帳號登入
+   學生端：老師分享的模組 t.sh = { tid, by, at }，放在群組 g.sh（id 'gsh-<tid>'）
+   - 只能換音效（儲存時只收下音效欄位），不能複製、連動、匯出、傳到其他裝置；只會經由同一個 Google 帳號的雲端同步
+   - it.shSnd / t.shG = 老師原本的音效設定；學生改過的音效，老師更新分享包時保留 */
+const SH_SND = ['sounds', 'sndList', 'noGlobal', 'dur'];
+const isSh = t => !!(t && t.sh);
+const shOf = id => isSh(S.timers[id]);
+function shS() {
+  if (!S.share) S.share = {};
+  const s = S.share; if (!s.tid) s.tid = 'T' + uid();
+  s.reqs = s.reqs || []; s.sent = s.sent || []; s.sel = s.sel || []; s.music = s.music || {}; s.got = s.got || [];
+  return s;
+}
+function shBlocked(ids) {
+  if (!ids.some(id => shOf(id))) return false;
+  toast('老師分享的模組不能複製、連動或匯出'); return true;
+}
+/* ---- small helpers ---- */
+const b64u = {
+  enc: s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  dec: s => decodeURIComponent(escape(atob(s.replace(/-/g, '+').replace(/_/g, '/')))),
+};
+function bytesToB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+function b64ToBytes(b) { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+async function gzip(u8, back) {
+  if (!('CompressionStream' in window)) return null;
+  const st = back ? new DecompressionStream('gzip') : new CompressionStream('gzip');
+  return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(st)).arrayBuffer());
+}
+const normEmail = e => String(e || '').trim().toLowerCase();
+const normCode = c => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+const maskEmail = e => { const [a, b] = normEmail(e).split('@'); return (a || '').slice(0, 2) + '***@' + (b || ''); };
+async function sha256hex(s) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+const shTo = e => sha256hex('yt-share|' + normEmail(e));
+async function shKey(code, email, salt) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(normCode(code) + '|' + normEmail(email)), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 200000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+const SH_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function shNewCode() { const r = crypto.getRandomValues(new Uint8Array(8)); const c = [...r].map(x => SH_ABC[x % SH_ABC.length]).join(''); return c.slice(0, 4) + '-' + c.slice(4); }
+const shDate = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+async function shCopy(text, done) {
+  try { await navigator.clipboard.writeText(text); toast(done || '已複製'); return true; } catch {}
+  await dialog({ title: '請手動複製', body: `<textarea class="sh-ta" readonly onfocus="this.select()">${esc(text)}</textarea>`, buttons: [{ label: '好', value: 1, primary: true }] });
+  return false;
+}
+async function shSendText(text, title) {
+  if (navigator.share && (isIOS || isAndroid)) { try { await navigator.share({ text, title }); return true; } catch (e) { if (e && e.name === 'AbortError') return false; } }
+  return shCopy(text, '已複製，貼到 LINE 或 Email 傳給老師');
+}
+function shAskLong(title, body, ph) {
+  return new Promise(res => {
+    const s = document.createElement('div'); s.className = 'scrim';
+    s.innerHTML = `<div class="dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="body">${body}</div><textarea class="sh-ta" id="shTa" placeholder="${esc(ph || '')}"></textarea><div class="btns"><button type="button" data-v="0">取消</button><button type="button" class="primary" data-v="1">確定</button></div></div>`;
+    document.body.append(s);
+    const ta = s.querySelector('#shTa'); setTimeout(() => ta.focus(), 60);
+    s.addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; const v = b.dataset.v === '1' ? ta.value.trim() : null; s.remove(); res(v || null); });
+    s.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); s.remove(); res(null); } });
+  });
+}
+/* Google 登入只為了確認 email：scope 只有 openid email，讀完立刻撤銷權杖。按鈕在點擊當下就開登入視窗（iPhone 才不會擋） */
+function shSignIn(cid, title, body) {
+  return new Promise(async res => {
+    if (!cid) { toast('缺少老師的 Google 用戶端 ID'); res(null); return; }
+    try { await GD.loadGIS(); } catch { toast('無法載入 Google 登入，請確認網路'); res(null); return; }
+    const s = document.createElement('div'); s.className = 'scrim';
+    let fin = false; const done = v => { if (fin) return; fin = true; s.remove(); res(v); };
+    const tc = google.accounts.oauth2.initTokenClient({
+      client_id: cid, scope: 'openid email', prompt: 'select_account',
+      callback: async r => {
+        if (!r || !r.access_token) { done(null); return; }
+        try {
+          const j = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: 'Bearer ' + r.access_token } })).json();
+          try { google.accounts.oauth2.revoke(r.access_token, () => {}); } catch {}
+          done(j && j.email && j.email_verified !== false ? normEmail(j.email) : null);
+        } catch { toast('讀不到 Google 帳號，請確認網路'); done(null); }
+      },
+      error_callback: () => done(null),
+    });
+    s.innerHTML = `<div class="dialog" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h3>${esc(title)}</h3><div class="body">${body}</div><div class="btns"><button type="button" data-v="0">取消</button><button type="button" class="primary" data-v="1">用 Google 登入</button></div></div>`;
+    s.addEventListener('click', e => {
+      const b = e.target.closest('button[data-v]'); if (!b) return;
+      if (b.dataset.v === '1') { b.disabled = true; b.textContent = '登入中…'; tc.requestAccessToken(); } else done(null);
+    });
+    document.body.append(s);
+  });
+}
+
+/* ---- 老師端：黑名單文字、遮圖、打包 ---- */
+function htmlText(root) {
+  let s = '';
+  const walk = n => { for (const c of n.childNodes) {
+    if (c.nodeType === 3) { s += c.nodeValue; continue; } if (c.nodeType !== 1) continue;
+    if (c.tagName === 'BR') { s += '\n'; continue; }
+    const blk = /^(DIV|P|TR|HR|DETAILS|SUMMARY|TABLE)$/.test(c.tagName);
+    if (blk && s && !s.endsWith('\n')) s += '\n';
+    walk(c); if (/^(TD|TH)$/.test(c.tagName)) s += '\t';
+    if (blk && !s.endsWith('\n')) s += '\n';
+  } };
+  walk(root); return s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+const descHtmlOf = it => it.descHtml ? cleanHTML(it.descHtml) : esc(it.desc || '').replace(/\n/g, '<br>');
+function shStrip(it) {
+  const doc = new DOMParser().parseFromString('<div>' + descHtmlOf(it) + '</div>', 'text/html'), root = doc.body.firstChild;
+  root.querySelectorAll('[data-nostu]').forEach(n => n.remove());
+  // blocks the removal left empty go too (an intentional blank line still has its <br>)
+  for (let k = 0; k < 3; k++) root.querySelectorAll('div,p,span,b,strong,i,em,u,summary,details').forEach(n => { if (!n.childNodes.length) n.remove(); });
+  return { html: rtTrimEmpty(cleanHTML(root.innerHTML)), text: htmlText(root) };
+}
+const nostuN = it => ((it.descHtml || '').match(/data-nostu/g) || []).length;
+const maskN = it => (it.imageId && it.shMask ? it.shMask.length : 0);
+async function shMaskImage(blob, masks) {
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+    const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.fillStyle = '#d5d9de';
+    for (const m of masks) x.fillRect(Math.floor(m.x * c.width), Math.floor(m.y * c.height), Math.ceil(m.w * c.width) + 1, Math.ceil(m.h * c.height) + 1);
+    const type = blob.type === 'image/png' ? 'image/png' : 'image/jpeg';
+    const out = await new Promise(r => c.toBlob(b => r(b), type, .9));
+    if (!out) throw new Error('mask'); return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+function shSoundIds(ids) {
+  const out = new Set();
+  for (const id of ids) { const t = S.timers[id]; if (!t) continue; out.add(t.globalSound); for (const it of t.items) for (const k of Object.keys(SLOT_NAMES)) slotList(it, k).forEach(x => out.add(x)); }
+  return S.sounds.filter(s => out.has(s.id) && s.kind !== 'builtin');
+}
+async function shBuildInner(ids) {
+  const s = shS(), gid = 'gsh-' + s.tid, timers = {}, media = {}, mediaTypes = {}, want = new Set();
+  const addMedia = async (id, blob) => { const b = blob || await Store.getMedia(id); if (!b) return false; media[id] = await blobToDataURL(b); mediaTypes[id] = b.type || ''; return true; };
+  const okSnd = sid => { const x = sndById(sid); if (!x) return false; if (x.kind === 'builtin') return true; if (s.music[sid] === false) return false; want.add(sid); return true; };
+  for (const id of ids) {
+    const src = S.timers[id]; if (!src || isSh(src)) continue;
+    const t = clone(src);
+    ['log', 'reviewed', 'lk', 'u', 'd', 'sh', 'shG'].forEach(k => delete t[k]);
+    if (!s.note) t.note = '';
+    t.g = gid; if (!okSnd(t.globalSound)) t.globalSound = 'none';
+    for (const it of t.items) {
+      const st = shStrip(it); it.descHtml = st.html; it.desc = st.text;
+      delete it.scene; delete it.shSnd;
+      if (it.imageId) {
+        const b = await Store.getMedia(it.imageId);
+        if (!b) it.imageId = null;
+        else if (it.shMask && it.shMask.length) { const nid = 'm' + uid(); await addMedia(nid, await shMaskImage(b, it.shMask)); it.imageId = nid; }
+        else await addMedia(it.imageId, b);
+      }
+      delete it.shMask;
+      if (it.body && it.body.thumb) { if (!(await addMedia(it.body.thumb))) delete it.body.thumb; }
+      for (const k of Object.keys(SLOT_NAMES)) { const l = slotList(it, k), keep = l.filter(okSnd); if (keep.length !== l.length) setSlot(it, k, keep); }
+    }
+    timers[t.id] = t;
+  }
+  const sounds = [];
+  for (const sid of want) { const x = clone(sndById(sid)); ['u', 'd'].forEach(k => delete x[k]); if (x.mediaId && !(await addMedia(x.mediaId))) continue; x.sh = true; sounds.push(x); }
+  return { app: 'yoga-timer', fmt: 'share-in', at: Date.now(), teacher: { id: s.tid, name: s.name || '老師' }, group: { id: gid, name: '老師分享：' + (s.name || '老師') }, timers, sounds, media, mediaTypes };
+}
+async function shMakePackage(email, ids) {
+  const inner = await shBuildInner(ids); const n = Object.keys(inner.timers).length;
+  if (!n) throw new Error('沒有可以分享的模組');
+  let bytes = new TextEncoder().encode(JSON.stringify(inner)), z = 0;
+  try { const g = await gzip(bytes); if (g) { bytes = g; z = 1; } } catch {}
+  const code = shNewCode(), salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const to = await shTo(email), tid = inner.teacher.id;
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(tid + '|' + to) }, await shKey(code, email, salt), bytes));
+  const pkg = { app: 'yoga-timer', fmt: 'share1', v: 1, cid: GD.clientId(), by: inner.teacher.name, tid, to, toM: maskEmail(email), n, at: inner.at, z, salt: bytesToB64(salt), iv: bytesToB64(iv), ct: bytesToB64(ct) };
+  return { pkg, code, n, blob: new Blob([JSON.stringify(pkg)], { type: 'application/json' }) };
+}
+async function shOpen(pkg, code, email) {
+  const key = await shKey(code, email, b64ToBytes(pkg.salt));
+  let bytes = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(pkg.iv), additionalData: new TextEncoder().encode(pkg.tid + '|' + pkg.to) }, key, b64ToBytes(pkg.ct)));
+  if (pkg.z) { const g = await gzip(bytes, true); if (!g) throw new Error('nogz'); bytes = g; }
+  const inner = JSON.parse(new TextDecoder().decode(bytes));
+  if (!inner || inner.fmt !== 'share-in' || !inner.timers) throw new Error('bad');
+  return inner;
+}
+
+/* ---- 學生端：匯入 ---- */
+const sndSig = it => stable(SH_SND.map(k => it[k] === undefined ? null : it[k]));
+async function shImport(pkg) {
+  if (!(window.crypto && crypto.subtle)) { toast('請用安裝到主畫面的 App（https 網址）匯入'); return; }
+  const email = await shSignIn(pkg.cid, '老師的分享包',
+    `這是 <b>${esc(pkg.by)}</b> 老師給 <b>${esc(pkg.toM)}</b> 的分享包（${pkg.n} 個計時器模組）。<br>請用這個 Google 帳號登入確認身分，接著輸入老師寄給你的開通碼。<br><small>登入只用來確認 email，不會讀取你的其他資料。</small>`);
+  if (!email) return;
+  if ((await shTo(email)) !== pkg.to) {
+    await dialog({ title: '無法匯入', body: `這個分享包是給 <b>${esc(pkg.toM)}</b> 的，你登入的是 <b>${esc(maskEmail(email))}</b>。<br>請用收到老師信件的那個 Google 帳號登入；如果是別人轉給你的，請向老師申請自己的分享包。`, buttons: [{ label: '知道了', value: 1, primary: true }] });
+    return;
+  }
+  let inner = null;
+  for (;;) {
+    const r = await dialog({ title: '輸入開通碼', body: '老師寄給你的信裡有 8 碼開通碼（例如 ABCD-2345）。', input: '', buttons: [{ label: '取消', value: null }, { label: '匯入', value: 'ok', primary: true }] });
+    if (r.value !== 'ok') return;
+    try { inner = await shOpen(pkg, r.text, email); break; } catch { toast('開通碼不對，請再確認一次'); }
+  }
+  await shApply(inner);
+}
+async function shApply(inner) {
+  const now = Date.now(), gid = inner.group.id, by = inner.teacher.name;
+  for (const [id, d] of Object.entries(inner.media || {})) { try { await Store.putMedia(id, dataURLToBlob(d)); } catch {} }
+  const before = clone(localData()), tm = {};
+  // 同一台裝置上已經有同 id 的自己的模組（例如老師用自己的帳號測試）：換一個固定的 id，下次更新也對得上
+  for (const t0 of Object.values(clone(inner.timers))) { const t = t0; if (S.timers[t.id] && !isSh(S.timers[t.id])) t.id += '-s'; tm[t.id] = t; }
+  for (const t of Object.values(tm)) {
+    const lt = S.timers[t.id];
+    t.sh = { tid: inner.teacher.id, by, at: inner.at }; t.u = now; t.d = DEV;
+    t.g = lt && lt.g && S.groups.some(g => g.id === lt.g) ? lt.g : gid;
+    t.shG = t.globalSound || 'none';
+    if (lt && isSh(lt) && (lt.globalSound || 'none') !== (lt.shG || 'none')) t.globalSound = lt.globalSound; // 學生自己換過的全域音效
+    for (const it of t.items) {
+      it.shSnd = sndSig(it);
+      const li = lt && isSh(lt) && lt.items.find(x => x.id === it.id);
+      if (li && li.shSnd && sndSig(li) !== li.shSnd) SH_SND.forEach(k => { if (li[k] === undefined) delete it[k]; else it[k] = clone(li[k]); }); // 學生自己換過的音效
+    }
+  }
+  const ns = (inner.sounds || []).filter(x => !(sndById(x.id) && !sndById(x.id).sh)).map(x => Object.assign(clone(x), { sh: true, u: now, d: DEV }));
+  let g = S.groups.find(x => x.id === gid);
+  const ng = [];
+  const homeless = Object.keys(tm).filter(id => !S.groups.some(x => x.timerIds.includes(id)));
+  if (g) { if (homeless.length || g.name !== inner.group.name) ng.push(Object.assign(clone(g), { name: inner.group.name, timerIds: [...g.timerIds, ...homeless], u: now, d: DEV })); }
+  else ng.push({ id: gid, name: inner.group.name, timerIds: homeless, sh: true, u: now, d: DEV });
+  const ord = { ids: [...S.groups.map(x => x.id).filter(id => id !== gid), gid], u: now, d: DEV };
+  applyData(mergeData(localData(), { timers: tm, groups: ng, sounds: ns, deleted: {}, order: g ? null : ord }));
+  if (!g) { S.orderU = now; S.orderD = DEV; }
+  const s = shS(); s.got = s.got.filter(x => x.tid !== inner.teacher.id); s.got.push({ tid: inner.teacher.id, by, at: inner.at, n: Object.keys(tm).length, in: now });
+  S.sync.lastImport = now; S.sync.changedAt = now; save(); Sync.schedule();
+  const gi = S.groups.findIndex(x => x.id === gid), first = Object.keys(tm)[0];
+  if (first && !R.running) { S.currentTimerId = first; if (gi >= 0) S.groups[gi].cur = Math.max(0, S.groups[gi].timerIds.indexOf(first)); resetRun(); }
+  const st = diffCount(before, localData());
+  rerenderAll();
+  toast(`已匯入 ${by} 老師分享的 ${Object.keys(tm).length} 個模組（新增 ${st.added}、更新 ${st.changed}）`, null, '', 5000);
+}
+/* 學生只能換音效：儲存時以原本的內容為準，只收下音效欄位 */
+function shOnlySounds(orig, d) {
+  const keep = clone(orig);
+  keep.globalSound = d.globalSound;
+  for (const it of keep.items) { const n = d.items.find(x => x.id === it.id); if (n) SH_SND.forEach(k => { if (n[k] === undefined) delete it[k]; else it[k] = clone(n[k]); }); }
+  return keep;
+}
+function stripShared(data) {
+  const ids = new Set(Object.values(data.timers).filter(isSh).map(t => t.id));
+  if (!ids.size && !data.sounds.some(x => x.sh) && !data.groups.some(g => g.sh)) return data;
+  for (const id of ids) delete data.timers[id];
+  data.groups = data.groups.filter(g => !g.sh).map(g => Object.assign(g, { timerIds: g.timerIds.filter(id => !ids.has(id)) }));
+  data.sounds = data.sounds.filter(x => !x.sh);
+  if (data.order && data.order.ids) data.order.ids = data.order.ids.filter(id => data.groups.some(g => g.id === id));
+  return data;
+}
+
+/* ---- 學生端：申請 ---- */
+async function shRequest() {
+  let raw = '';
+  try { const c = await navigator.clipboard.readText(); if (/YTI1\.[A-Za-z0-9_-]+/.test(c)) raw = c; } catch {}
+  if (!raw) raw = await shAskLong('向老師申請分享包', '貼上老師給你的邀請碼（以 YTI1. 開頭的一段文字）。', 'YTI1.…') || '';
+  const m = raw.match(/YTI1\.([A-Za-z0-9_-]+)/); if (!m) { if (raw) toast('這不是邀請碼，請向老師確認'); return; }
+  let inv; try { inv = JSON.parse(b64u.dec(m[1])); } catch { toast('邀請碼不完整，請重新複製'); return; }
+  const s = shS();
+  const name = await ask('你的名字（老師會看到）', s.myName || ''); if (!name) return;
+  s.myName = name.slice(0, 20); save();
+  const email = await shSignIn(inv.c, `向 ${inv.n} 老師申請`, `用你要接收分享包的 Google 帳號登入。老師核准後，分享包會寄到這個帳號的信箱，而且只有這個帳號能匯入。<br><small>登入只用來確認 email，不會讀取你的其他資料。</small>`);
+  if (!email) return;
+  const code = 'YTR1.' + b64u.enc(JSON.stringify({ n: s.myName, e: email, t: Date.now(), i: inv.i }));
+  const text = `瑜珈計時器分享申請\n姓名：${s.myName}\nGoogle 帳號：${email}\n（老師：複製整段訊息，到 App「設定 › 學生分享 › 貼上學生申請」）\n${code}`;
+  const ok = await dialog({ title: '申請已準備好', body: `請把申請傳給 <b>${esc(inv.n)}</b> 老師（LINE 或 Email 都可以）。老師核准後，你會收到 Google 雲端硬碟的分享信，信裡有開通碼。`, buttons: [{ label: '取消', value: null }, { label: '傳給老師', value: 1, primary: true }] });
+  if (ok.value) shSendText(text, '瑜珈計時器分享申請');
+}
+
+/* ---- 老師端：Google 雲端硬碟寄出（drive.file：只能看到這個 App 自己建立的檔案） ---- */
+const SHT = { token: null, exp: 0, cb: null };
+function shTeacherAuth() {
+  if (SHT.token && Date.now() < SHT.exp - 60e3) return Promise.resolve(true);
+  const cid = GD.clientId();
+  if (!cid) { toast('請先在「備份與同步 › 進階設定」填入 Google 用戶端 ID'); return Promise.resolve(false); }
+  if (!(window.google && google.accounts && google.accounts.oauth2)) { GD.loadGIS().catch(() => {}); toast('Google 登入元件剛載入，請再按一次'); return Promise.resolve(false); }
+  return new Promise(res => {
+    const c = google.accounts.oauth2.initTokenClient({
+      client_id: cid, scope: 'https://www.googleapis.com/auth/drive.file',
+      callback: r => { if (r && r.access_token) { SHT.token = r.access_token; SHT.exp = Date.now() + (r.expires_in || 3600) * 1000; res(true); } else res(false); },
+      error_callback: () => res(false),
+    });
+    c.requestAccessToken(); // 在點擊當下呼叫
+  });
+}
+async function shApi(url, opt = {}) {
+  let r;
+  try { r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({}, opt.headers || {}, { Authorization: 'Bearer ' + SHT.token }) })); }
+  catch { throw new Error('連不上 Google 雲端硬碟'); }
+  if (r.status === 401) { SHT.token = null; throw new Error('Google 授權已過期，請再按一次'); }
+  if (!r.ok) { let m = ''; try { m = ((await r.json()).error || {}).message || ''; } catch {} throw new Error('Google 雲端硬碟回應錯誤（' + r.status + '）' + (m ? '：' + m : '')); }
+  return r;
+}
+function shMailText(n, code) {
+  const s = shS();
+  return `${n} 你好：\n這是 ${s.name || '老師'} 給你的瑜珈計時器分享包。\n\n開通碼：${code}\n\n1. 點這封信的「開啟」，把檔案下載到手機（iPhone／iPad：按右上角 ⋮ 或「開啟方式」→「儲存到檔案」）\n2. 打開瑜珈計時器 → 設定 → 備份與同步 → 匯入 → 選這個檔案\n3. 用收到這封信的 Google 帳號登入，再輸入開通碼\n\n這個分享包只有你的 Google 帳號能匯入，轉寄給別人也打不開。`;
+}
+async function shDriveSend(req, made) {
+  const d = new Date(), name = `瑜珈計時器分享包-${req.n}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`;
+  const fd = new FormData();
+  fd.append('metadata', new Blob([JSON.stringify({ name, mimeType: 'application/json', description: '瑜珈計時器分享包（需要開通碼）' })], { type: 'application/json' }));
+  fd.append('file', made.blob);
+  const j = await (await shApi(`${GD_UP}?uploadType=multipart&fields=id`, { method: 'POST', body: fd })).json();
+  try {
+    await shApi(`${GD_FILES}/${j.id}/permissions?sendNotificationEmail=true&emailMessage=${encodeURIComponent(shMailText(req.n, made.code))}&fields=id`,
+      { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'user', role: 'reader', emailAddress: req.e }) });
+  } catch (e) { try { await shApi(`${GD_FILES}/${j.id}`, { method: 'DELETE' }); } catch {} throw e; }
+  return j.id;
+}
+async function shApproveRun(e, how) {
+  const s = shS(), req = s.reqs.find(x => x.e === e) || { e, n: e.split('@')[0] };
+  const ids = s.sel.filter(id => S.timers[id] && !isSh(S.timers[id]));
+  if (!ids.length) { toast('請先在「要分享的內容」勾選模組'); return; }
+  const ok = await dialog({ title: how === 'drive' ? '核准並寄出' : '產生分享檔',
+    body: `把 <b>${ids.length}</b> 個模組分享給 <b>${esc(req.n)}</b>（${esc(req.e)}）：<br><small>${esc(listNames(ids.map(id => S.timers[id].name)))}</small><br>` +
+      (how === 'drive' ? '會存到你的 Google 雲端硬碟，只分享給這個帳號，Google 會寄信通知對方，信裡附上開通碼。' : '會產生一個檔案和一組開通碼，請自己傳給學生（檔案和開通碼最好分開傳）。'),
+    buttons: [{ label: '取消', value: null }, { label: how === 'drive' ? '寄出' : '產生', value: 1, primary: true }] });
+  if (!ok.value) return;
+  toast('正在打包並加密…', null, '', 15000);
+  let made;
+  try { made = await shMakePackage(req.e, ids); } catch (er) { toast('打包失敗：' + (er && er.message || er)); return; }
+  const rec = { e: req.e, n: req.n, at: Date.now(), code: made.code, mods: made.n, fid: null };
+  if (how === 'drive') {
+    toast('正在寄出…', null, '', 15000);
+    try { rec.fid = await shDriveSend(req, made); } catch (er) { toast(er.message || '寄出失敗'); return; }
+    toast(`已寄給 ${req.n}（${req.e}）`, null, '', 4000);
+  } else {
+    const d = new Date(); toast('已產生分享檔');
+    if (!(await saveFile(made.blob, `瑜珈計時器分享包-${req.n}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}.json`))) return;
+    const r = await dialog({ title: '開通碼', body: `給 <b>${esc(req.n)}</b> 的開通碼：<div class="sh-code">${made.code}</div>學生匯入時要用 <b>${esc(req.e)}</b> 這個 Google 帳號登入，再輸入開通碼。`, buttons: [{ label: '關閉', value: null }, { label: '複製開通碼', value: 1, primary: true }] });
+    if (r.value) shCopy(made.code, '已複製開通碼');
+  }
+  s.sent.unshift(rec); s.sent = s.sent.slice(0, 200);
+  s.reqs = s.reqs.filter(x => x.e !== req.e); save(); shRefresh();
+}
+async function shPasteReq() {
+  let raw = '';
+  try { const c = await navigator.clipboard.readText(); if (/YTR1\.[A-Za-z0-9_-]+/.test(c)) raw = c; } catch {}
+  if (!raw) raw = await shAskLong('貼上學生申請', '把學生傳來的整段申請訊息貼在這裡（可以一次貼好幾段）。', '瑜珈計時器分享申請…') || '';
+  const s = shS(); let n = 0;
+  for (const m of raw.matchAll(/YTR1\.([A-Za-z0-9_-]+)/g)) {
+    try { const q = JSON.parse(b64u.dec(m[1])); if (!q.e || !/@/.test(q.e)) continue; const e = normEmail(q.e);
+      s.reqs = s.reqs.filter(x => x.e !== e); s.reqs.unshift({ e, n: String(q.n || e).slice(0, 20), t: q.t || Date.now(), other: q.i && q.i !== s.tid }); n++; } catch {}
+  }
+  if (!n) { if (raw) toast('沒有找到申請碼（YTR1. 開頭）'); return; }
+  save(); shRefresh(); toast(`收到 ${n} 個申請`);
+}
+async function shAddByEmail() {
+  const r = await shAskLong('直接輸入學生的 Google 帳號', '不用等學生申請：輸入學生的 Gmail（一行一個，可以在後面空一格寫名字）。', 'student@gmail.com 王小明');
+  if (!r) return; const s = shS(); let n = 0;
+  for (const line of r.split(/\n+/)) { const m = line.trim().match(/^([^\s@]+@[^\s@]+\.[^\s@]+)\s*(.*)$/); if (!m) continue; const e = normEmail(m[1]); s.reqs = s.reqs.filter(x => x.e !== e); s.reqs.unshift({ e, n: (m[2] || e.split('@')[0]).slice(0, 20), t: Date.now() }); n++; }
+  if (!n) { toast('沒有看到 email'); return; }
+  save(); shRefresh();
+}
+
+/* ---- 老師端：設定畫面 ---- */
+function shRefresh() { if (page === 'settings' && SV.view === 'share') { const m = $('#setMain'), y = m.scrollTop; m.innerHTML = shareHTML(); m.scrollTop = y; } }
+function shareHTML() {
+  const s = shS(), sel = new Set(s.sel), cid = GD.clientId();
+  if (cid) GD.loadGIS().catch(() => {});
+  const mods = S.groups.filter(g => !g.sh).map(g => {
+    const ts = g.timerIds.map(id => S.timers[id]).filter(t => t && !isSh(t)); if (!ts.length) return '';
+    return `<div class="sh-g"><div class="sh-gn">${esc(g.name)}</div>${ts.map(t => { const a = t.items.reduce((x, it) => x + nostuN(it), 0), b = t.items.reduce((x, it) => x + maskN(it), 0);
+      return `<div class="sh-t"><button class="mode-opt" role="checkbox" aria-checked="${sel.has(t.id)}" data-act="shSel" data-id="${t.id}"><span class="box"></span><span>${esc(t.name)}<small>${t.items.length} 個計時器${a || b ? `・不給的文字 ${a} 段、遮掉 ${b} 塊` : ''}</small></span></button><button type="button" class="chip" data-act="shEdit" data-id="${t.id}">設定不給的內容</button></div>`; }).join('')}</div>`;
+  }).join('');
+  const snd = shSoundIds(s.sel);
+  const got = s.got.length ? `<div class="card"><h2>收到的分享（學生）</h2>${s.got.map(x => `<div class="sh-row"><span><b>${esc(x.by)}</b> 老師・${x.n} 個模組<small>匯入於 ${shDate(x.in)}</small></span></div>`).join('')}<p class="hint">老師分享的模組放在「老師分享：…」群組，只能更換音效（編輯頁選音效後按儲存）；不能複製、匯出或傳到其他人的裝置。老師更新後再匯入新的分享包，你換過的音樂會保留。</p></div>` : '';
+  return `<h1>學生分享</h1>
+  <div class="card"><h2>我是學生：向老師申請</h2><p>先跟老師拿「邀請碼」並複製，再按下面的按鈕。會請你用 Google 帳號登入，產生一段申請訊息傳給老師。</p>
+    <div class="btnrow"><button class="save-btn" data-act="shRequest">向老師申請分享包</button></div>
+    <p class="hint">收到老師寄來的分享包後：到「備份與同步」按「匯入」選那個檔案，再用同一個 Google 帳號登入、輸入開通碼。</p></div>
+  ${got}
+  <div class="card"><h2>我是老師：邀請碼</h2><p>把邀請碼貼到 LINE 群組或傳給學生。學生用它向你申請，申請時會用 Google 帳號登入，你收到的 email 一定是學生本人的。</p>
+    <label class="sh-lbl"><span>你的名字（學生會看到）</span><input class="pill-text" id="shName" maxlength="20" value="${esc(s.name || '')}" placeholder="例如 Jessie"></label>
+    ${cid ? `<div class="btnrow"><button class="save-btn" data-act="shInvite">複製邀請碼</button></div>` : '<p class="hint">要先在「備份與同步 › 進階設定」填入 Google 用戶端 ID。</p>'}</div>
+  <div class="card"><h2>學生申請</h2><p>學生把申請訊息傳給你後，複製整段訊息再按「貼上學生申請」。</p>
+    <div class="btnrow"><button class="save-btn" data-act="shPaste">貼上學生申請</button><button class="save-btn alt" data-act="shAddMail">直接輸入 email</button></div>
+    ${s.reqs.length ? s.reqs.map(q => `<div class="sh-row"><span><b>${esc(q.n)}</b><small>${esc(q.e)}・${shDate(q.t)}${q.other ? '・這個申請是給別的老師的邀請碼' : ''}</small></span><span class="sh-btns"><button type="button" class="chip pri" data-act="shOk" data-e="${esc(q.e)}">核准並寄出</button><button type="button" class="chip" data-act="shFile" data-e="${esc(q.e)}">只產生檔案</button><button type="button" class="chip" data-act="shDel" data-e="${esc(q.e)}">刪除</button></span></div>`).join('') : '<p class="hint">目前沒有申請。</p>'}</div>
+  <div class="card"><h2>要分享的內容</h2><p>勾選要給學生的模組。按「設定不給的內容」：選取說明裡的文字設成不給學生，或在圖片上框起要遮掉的地方。這些設定會記住，下次分享也會套用；你自己的 App 照常顯示完整內容。</p>
+    <div class="btnrow"><span class="hint">已選 ${s.sel.filter(id => S.timers[id]).length} 個模組</span></div>
+    ${mods || '<p class="hint">還沒有模組。</p>'}
+    <button class="mode-opt" role="checkbox" aria-checked="${!!s.note}" data-act="shNoteT"><span class="box"></span><span>附上模組說明<small>模組說明（含 #標籤）也給學生。預設不附。</small></span></button></div>
+  <div class="card"><h2>音樂</h2><p>開始、結束等內建提示音一定會附上。下面是選取的模組用到的音檔，取消勾選就不附（學生那邊會沒有這段音樂，可以自己加）。學生也可以換成自己的音樂，不會影響你的 App。</p>
+    ${snd.length ? snd.map(x => `<button class="mode-opt" role="checkbox" aria-checked="${s.music[x.id] !== false}" data-act="shMus" data-id="${x.id}"><span class="box"></span><span>${esc(x.name)}<small>${esc(x.fileName || '')}</small></span></button>`).join('') : '<p class="hint">選取的模組沒有用到音檔。</p>'}
+    <p class="hint">附上的音樂請確認有分享的授權。</p></div>
+  <div class="card"><h2>已寄出</h2>${s.sent.length ? s.sent.map((x, i) => `<div class="sh-row"><span><b>${esc(x.n)}</b><small>${esc(x.e)}・${shDate(x.at)}・${x.mods} 個模組・開通碼 ${esc(x.code)}${x.fid ? '' : '・自己傳的檔案'}</small></span><span class="sh-btns">${x.fid ? `<button type="button" class="chip" data-act="shRevoke" data-i="${i}">取消分享</button>` : ''}<button type="button" class="chip" data-act="shAgain" data-i="${i}">再寄一次</button></span></div>`).join('') : '<p class="hint">還沒有寄出。</p>'}
+    <p class="hint">「取消分享」會刪除雲端硬碟上的檔案，還沒下載的學生就拿不到；已經匯入的內容會留在學生的裝置上。內容更新後按「再寄一次」，學生匯入新的分享包就會更新（自己換的音樂會保留）。</p></div>
+  <details class="card adv"><summary>安全性說明</summary><ul class="lk-sec">
+    <li>分享包用 AES-256 加密，金鑰由「開通碼＋學生的 Google 帳號」產生；檔案裡沒有開通碼，也沒有學生的 email（只有無法還原的雜湊）</li>
+    <li>匯入時要用指定的 Google 帳號登入，帳號不符就不能匯入；就算同時拿到檔案和開通碼也一樣</li>
+    <li>「核准並寄出」用 Google 雲端硬碟只分享給那個帳號，別人點連結也打不開；App 只能存取它自己建立的檔案（drive.file）</li>
+    <li>學生的 App 不能複製、匯出或傳送老師分享的模組。但螢幕截圖或拍照沒辦法防止</li></ul></details>`;
+}
+async function shInvite() {
+  const s = shS(); if (!s.name) { toast('請先填你的名字'); $('#shName') && $('#shName').focus(); return; }
+  const code = 'YTI1.' + b64u.enc(JSON.stringify({ c: GD.clientId(), n: s.name, i: s.tid }));
+  shCopy(`瑜珈計時器邀請碼（${s.name}）\n複製這整段，打開瑜珈計時器 → 設定 → 學生分享 →「向老師申請分享包」\n${code}`, '已複製邀請碼，貼到 LINE 群組給學生');
+}
+
+/* ---- 老師端：設定不給的內容（文字黑名單＋圖片遮罩） ---- */
+const SHE = { id: null, i: 0, rg: null, dirty: false, el: null };
+function shEdit(id) {
+  const t = S.timers[id]; if (!t || isSh(t)) return;
+  if (page === 'edit' && E.dirty && E.draft && E.draft.id === id) { toast('請先儲存編輯中的內容'); return; }
+  Object.assign(SHE, { id, i: 0, rg: null, dirty: false });
+  const s = document.createElement('div'); s.className = 'scrim she-scrim'; SHE.el = s;
+  s.innerHTML = `<div class="dialog she" role="dialog" aria-modal="true" aria-label="設定不給學生的內容"><div class="she-head"><h3>${esc(t.name)}</h3><button type="button" class="save-btn" data-sh="done">完成</button></div><div class="she-nav"></div><div class="she-body"></div></div>`;
+  document.body.append(s);
+  s.addEventListener('click', shEditClick);
+  s.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); shEditClose(); } });
+  shEditRender();
+}
+function shEditRender() {
+  const t = S.timers[SHE.id], s = SHE.el; if (!t || !s) return;
+  SHE.i = clamp(SHE.i, 0, t.items.length - 1); SHE.rg = null;
+  const it = t.items[SHE.i];
+  s.querySelector('.she-nav').innerHTML = `<button type="button" class="chip" data-sh="prev" ${SHE.i ? '' : 'disabled'}>‹ 上一個</button><select class="she-pick" aria-label="選擇計時器">${t.items.map((x, i) => `<option value="${i}" ${i === SHE.i ? 'selected' : ''}>${i + 1}. ${esc(x.title || '未命名')}${nostuN(x) || maskN(x) ? ' ●' : ''}</option>`).join('')}</select><button type="button" class="chip" data-sh="next" ${SHE.i < t.items.length - 1 ? '' : 'disabled'}>下一個 ›</button>`;
+  s.querySelector('.she-pick').onchange = e => { SHE.i = +e.target.value; shEditRender(); };
+  s.querySelector('.she-body').innerHTML = `
+    <div class="she-col"><div class="she-h">圖片：拖曳畫框，框起來的地方給學生時會遮掉；點框右上角 ✕ 刪除</div>
+      ${it.imageId ? `<div class="she-imgw"><div class="she-img" id="sheImg"><img alt="" draggable="false"></div></div><div class="btnrow"><button type="button" class="chip" data-sh="maskClear" ${maskN(it) ? '' : 'disabled'}>清除全部框</button><span class="hint">已遮 ${maskN(it)} 塊</span></div>` : '<p class="hint">這個計時器沒有圖片。</p>'}</div>
+    <div class="she-col"><div class="she-h">說明：選取文字，再按「不給學生」。紅色刪除線的文字不會給學生</div>
+      <div class="btnrow"><button type="button" class="chip pri" data-sh="hide">選取的文字不給學生</button><button type="button" class="chip" data-sh="show">選取的文字改回給學生</button><button type="button" class="chip" data-sh="showAll" ${nostuN(it) ? '' : 'disabled'}>全部改回</button></div>
+      <div class="she-desc rt" id="sheDesc">${descHtmlOf(it) || '<p class="hint">沒有說明。</p>'}</div></div>`;
+  if (it.imageId) shMaskInit(it);
+}
+function shMaskInit(it) {
+  const box = $('#sheImg'); if (!box) return;
+  mediaURL(it.imageId).then(u => { const im = box.querySelector('img'); if (im && u) im.src = u; });
+  const draw = () => { box.querySelectorAll('.she-m').forEach(n => n.remove()); (it.shMask || []).forEach((m, i) => { const d = document.createElement('div'); d.className = 'she-m'; Object.assign(d.style, { left: m.x * 100 + '%', top: m.y * 100 + '%', width: m.w * 100 + '%', height: m.h * 100 + '%' }); d.innerHTML = `<button type="button" data-sh="maskDel" data-i="${i}" aria-label="刪除這個框">✕</button>`; box.append(d); }); };
+  draw();
+  let st = null, live = null;
+  const pt = e => { const r = box.getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1) }; };
+  box.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); st = pt(e); live = document.createElement('div'); live.className = 'she-m live'; box.append(live); box.setPointerCapture(e.pointerId); });
+  box.addEventListener('pointermove', e => { if (!st) return; const p = pt(e); Object.assign(live.style, { left: Math.min(st.x, p.x) * 100 + '%', top: Math.min(st.y, p.y) * 100 + '%', width: Math.abs(p.x - st.x) * 100 + '%', height: Math.abs(p.y - st.y) * 100 + '%' }); });
+  const end = e => { if (!st) return; const p = pt(e), m = { x: Math.min(st.x, p.x), y: Math.min(st.y, p.y), w: Math.abs(p.x - st.x), h: Math.abs(p.y - st.y) }; st = null; live && live.remove(); live = null;
+    if (m.w > .01 && m.h > .01) { const r4 = v => Math.round(v * 1e4) / 1e4; it.shMask = [...(it.shMask || []), { x: r4(m.x), y: r4(m.y), w: r4(m.w), h: r4(m.h) }]; shDirty(); shEditRender(); } };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+}
+document.addEventListener('selectionchange', () => {
+  const d = $('#sheDesc'); if (!d) return; const sel = getSelection();
+  if (sel.rangeCount && !sel.getRangeAt(0).collapsed && d.contains(sel.getRangeAt(0).commonAncestorContainer)) SHE.rg = sel.getRangeAt(0).cloneRange();
+});
+function shMark(root, rg, on) {
+  const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), nodes = [];
+  while (tw.nextNode()) { const n = tw.currentNode; if (n.nodeValue.length && rg.intersectsNode(n)) nodes.push(n); }
+  if (on) {
+    for (const n of nodes) {
+      if (n.parentNode.closest('[data-nostu]')) continue;
+      const s0 = n === rg.startContainer ? rg.startOffset : 0, e0 = n === rg.endContainer ? rg.endOffset : n.nodeValue.length;
+      if (e0 <= s0 || !n.nodeValue.slice(s0, e0).trim()) continue;
+      let mid = n; if (s0 > 0) mid = n.splitText(s0); if (e0 - s0 < mid.nodeValue.length) mid.splitText(e0 - s0);
+      const sp = document.createElement('span'); sp.setAttribute('data-nostu', ''); mid.replaceWith(sp); sp.append(mid);
+    }
+  } else {
+    const hit = new Set(nodes.map(n => n.parentNode.closest('[data-nostu]')).filter(Boolean));
+    root.querySelectorAll('[data-nostu]').forEach(sp => { if (rg.intersectsNode(sp)) hit.add(sp); });
+    hit.forEach(sp => sp.replaceWith(...sp.childNodes));
+  }
+}
+function shDirty() { const t = S.timers[SHE.id]; if (!t) return; SHE.dirty = true; touch(t); save(); }
+function shDescSave(root) {
+  const t = S.timers[SHE.id], it = t && t.items[SHE.i]; if (!it) return;
+  root.normalize(); it.descHtml = rtTrimEmpty(cleanHTML(root.innerHTML)); it.desc = root.innerText.trim(); shDirty();
+}
+function shEditClick(e) {
+  const b = e.target.closest('[data-sh]'); if (!b) return;
+  const t = S.timers[SHE.id], it = t && t.items[SHE.i]; if (!it) return;
+  const a = b.dataset.sh;
+  if (a === 'done') return shEditClose();
+  if (a === 'prev') { SHE.i--; return shEditRender(); }
+  if (a === 'next') { SHE.i++; return shEditRender(); }
+  if (a === 'maskDel') { e.stopPropagation(); it.shMask = (it.shMask || []).filter((_, i) => i !== +b.dataset.i); if (!it.shMask.length) delete it.shMask; shDirty(); return shEditRender(); }
+  if (a === 'maskClear') { delete it.shMask; shDirty(); return shEditRender(); }
+  const root = $('#sheDesc'); if (!root) return;
+  if (a === 'showAll') { root.querySelectorAll('[data-nostu]').forEach(sp => sp.replaceWith(...sp.childNodes)); shDescSave(root); return shEditRender(); }
+  if (a === 'hide' || a === 'show') {
+    const rg = SHE.rg; if (!rg || rg.collapsed || !root.contains(rg.commonAncestorContainer)) { toast('請先選取說明裡的文字'); return; }
+    shMark(root, rg, a === 'hide'); getSelection().removeAllRanges(); shDescSave(root); shEditRender();
+  }
+}
+function shEditClose() {
+  if (SHE.el) SHE.el.remove(); SHE.el = null;
+  if (SHE.dirty) { const t = S.timers[SHE.id]; toast(`已儲存「${t ? t.name : ''}」不給學生的設定`); if (page === 'main') renderMain(); }
+  shRefresh();
+}
+
+Object.assign(ACT, {
+  shRequest: () => shRequest(),
+  shInvite: () => shInvite(),
+  shPaste: () => shPasteReq(),
+  shAddMail: () => shAddByEmail(),
+  shSel: a => { const s = shS(), id = a.dataset.id; s.sel = s.sel.includes(id) ? s.sel.filter(x => x !== id) : [...s.sel, id]; save(); shRefresh(); },
+  shNoteT: () => { const s = shS(); s.note = !s.note; save(); shRefresh(); },
+  shMus: a => { const s = shS(), id = a.dataset.id; if (s.music[id] === false) delete s.music[id]; else s.music[id] = false; save(); shRefresh(); },
+  shEdit: a => shEdit(a.dataset.id),
+  shDel: a => { const s = shS(); s.reqs = s.reqs.filter(x => x.e !== a.dataset.e); save(); shRefresh(); },
+  // 先在點擊當下要 Google 授權（iPhone 才不會擋登入視窗），再確認、打包、寄出
+  shOk: a => { const e = a.dataset.e; if (!shS().sel.some(id => S.timers[id])) { toast('請先在「要分享的內容」勾選模組'); return; } shTeacherAuth().then(ok => { if (ok) shApproveRun(e, 'drive'); }); },
+  shFile: a => shApproveRun(a.dataset.e, 'file'),
+  shAgain: a => { const x = shS().sent[+a.dataset.i]; if (!x) return; const s = shS(); if (!s.reqs.some(q => q.e === x.e)) s.reqs.unshift({ e: x.e, n: x.n, t: Date.now() }); save(); if (x.fid) shTeacherAuth().then(ok => { if (ok) shApproveRun(x.e, 'drive'); }); else shApproveRun(x.e, 'file'); },
+  shRevoke: a => {
+    const s = shS(), x = s.sent[+a.dataset.i]; if (!x || !x.fid) return;
+    shTeacherAuth().then(async ok => {
+      if (!ok) return;
+      const r = await dialog({ title: '取消分享？', body: `刪除寄給 ${esc(x.n)} 的分享包檔案。已經匯入的內容會留在學生的裝置上。`, buttons: [{ label: '不要', value: null }, { label: '取消分享', value: 1, danger: true }] });
+      if (!r.value) return;
+      try { await shApi(`${GD_FILES}/${x.fid}`, { method: 'DELETE' }); } catch (er) { if (!/404/.test(er.message)) { toast(er.message); return; } }
+      x.fid = null; x.revoked = Date.now(); save(); shRefresh(); toast('已取消分享');
+    });
+  },
+});
+document.addEventListener('input', e => { if (e.target.id === 'shName') { shS().name = e.target.value.trim().slice(0, 20); save(); } });
+
 /* ================= boot ================= */
 (async () => {
   await Store.open();
@@ -6959,7 +7513,7 @@ Object.assign(ACT, { lkLink: a => { const t = S.timers[a.dataset.id]; if (t) lkL
   if (!DEV) { DEV = 'd-' + uid(); await Store.set('device', DEV); }
   S = migrate(saved) || migrate(seed());
   if (saved && S.appVer !== APP_VER) { // keep a copy of the data as it was before this update
-    try { await Store.set('backup-pre-3.2', { at: Date.now(), from: S.appVer || '', snap: await buildSnapshot(false) }); } catch {}
+    try { await Store.set('backup-pre-3.2', { at: Date.now(), from: S.appVer || '', snap: await buildSnapshot(false, true) }); } catch {}
     S.appVer = APP_VER;
   } else if (!saved) S.appVer = APP_VER;
   if (!S.timers[S.currentTimerId]) { const g = S.groups.find(g => g.timerIds.length); S.currentTimerId = g ? g.timerIds[0] : null; }
