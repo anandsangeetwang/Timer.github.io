@@ -2867,7 +2867,7 @@ const fmtTime = ts => ts ? new Date(ts).toLocaleString('zh-TW', { month: 'numeri
 
 /* ================= delete: long-press / swipe / multi-select ================= */
 let SEL = null; // { kind, ctx, keys:Set }
-const APP_VER = '3.39';
+const APP_VER = '3.40';
 let swallowClick = false;
 const KIND_LABEL = { group: '群組', timer: '計時器模組', item: '計時器', sound: '音效' };
 function delName(kind, key) {
@@ -7785,7 +7785,7 @@ function fxPlan(raw) {
       if (Object.keys(en).length) { set.en = en; if (!rows.length) rows.push('更新英文版'); }
       if (rows.length) ch.push({ id: it.id, title: it.title, i, set, rows });
     }
-    const nt = [m.nt, ...(m.nt2 || [])].find(q => q && (t.note || '').startsWith(q[0])) || null; // 出處
+    const nt = (m.nt0 && !(t.note || '').trim() ? ['', m.nt0] : null) || [m.nt, ...(m.nt2 || [])].find(q => q && q[0] && (t.note || '').startsWith(q[0])) || null; // 出處（nt0：原本沒有說明時才加）
     if (ch.length || nt) out.push({ t, ch, nt });
   }
   return { out, skip };
@@ -7819,7 +7819,7 @@ async function fixImport(raw) {
   });
   if (!pick || !pick.length) return;
   const old = new Map(); let nI = 0; lkBusy = true;
-  try { for (const i of pick) { const { t, ch, nt } = out[i]; old.set(t.id, [clone(t.items), t.note]); if (nt) t.note = nt[1] + t.note.slice(nt[0].length); for (const c of ch) { const it = t.items.find(y => y.id === c.id); if (it) { fxApply(it, c.set); nI++; } } touch(t); } } finally { lkBusy = false; }
+  try { for (const i of pick) { const { t, ch, nt } = out[i]; old.set(t.id, [clone(t.items), t.note]); if (nt) t.note = nt[1] + (t.note || '').slice(nt[0].length); for (const c of ch) { const it = t.items.find(y => y.id === c.id); if (it) { fxApply(it, c.set); nI++; } } touch(t); } } finally { lkBusy = false; }
   resetRun(); save(); langReset(); rerenderAll();
   toast(`已調整 ${pick.length} 個模組、${nI} 個計時器`, () => { lkBusy = true; try { for (const [id, [its, nt]] of old) if (S.timers[id]) { S.timers[id].items = its; S.timers[id].note = nt; touch(S.timers[id]); } } finally { lkBusy = false; } resetRun(); save(); langReset(); rerenderAll(); }, '復原', 15000);
 }
